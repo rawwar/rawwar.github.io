@@ -55,8 +55,9 @@ test('TIL displays share UTC date formatters and article tags can wrap', async (
 
 test('invalid TIL filter queries normalize through the shared location filter', async () => {
   const source = await readFile(new URL('../src/components/TilFilters.astro', import.meta.url), 'utf8');
+  assert.match(source, /resolveTilFilter/);
   assert.match(source, /function applyLocationFilter\(\)/);
-  assert.match(source, /applyFilter\(validTag, requestedTag !== validTag\)/);
+  assert.match(source, /applyFilter\(tag, normalizeUrl\)/);
   assert.match(source, /window\.addEventListener\('popstate', applyLocationFilter\)/);
 });
 
