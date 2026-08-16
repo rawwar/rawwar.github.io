@@ -51,3 +51,14 @@ test('article and day routes share prose styling and exclude the blank draft rou
   assert.match(article, />All notes</);
   await assert.rejects(page('til', '2026', '04', 'contributing-to-pytorch'), { code: 'ENOENT' });
 });
+
+test('Reader exposes published days, same-day tabs, prose, and accessible timeline controls', async () => {
+  const html = await page('til', 'scroll');
+  assert.match(html, /data-reader-day="2026-06-13"/);
+  assert.match(html, /data-reader-tab="0"/);
+  assert.match(html, /role="tablist"/);
+  assert.match(html, /class="article-prose"/);
+  assert.match(html, /aria-label="Jump to today"/);
+  assert.match(html, /data-timeline-date=/);
+  assert.doesNotMatch(html, /contributing-to-pytorch/i);
+});

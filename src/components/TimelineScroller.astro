@@ -1,280 +1,403 @@
 ---
-// Client-side interactive component — all logic in the <script> tag
+interface Props {
+  entryDates: string[];
+}
+
+const { entryDates } = Astro.props;
+const entrySet = new Set(entryDates);
+const DAY = 86_400_000;
+const today = new Date();
+today.setUTCHours(0, 0, 0, 0);
+const todayKey = today.toISOString().slice(0, 10);
+const earliestEntry = entryDates.length
+  ? new Date(`${[...entryDates].sort()[0]}T00:00:00.000Z`)
+  : today;
+const start = new Date(Math.min(earliestEntry.getTime(), today.getTime() - 90 * DAY));
+start.setUTCDate(1);
+const end = new Date(today.getTime() + 35 * DAY);
+const ticks: { key: string; label: string; entry: boolean; today: boolean; major: boolean }[] = [];
+
+for (let time = start.getTime(); time <= end.getTime(); time += DAY) {
+  const date = new Date(time);
+  const key = date.toISOString().slice(0, 10);
+  const isToday = key === todayKey;
+  const entry = entrySet.has(key);
+  ticks.push({
+    key,
+    label: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }),
+    entry,
+    today: isToday,
+    major: entry || isToday || [1, 8, 15, 22].includes(date.getUTCDate()),
+  });
+}
 ---
 
 <div class="timeline-bar" id="timelineBar">
-  <div class="timeline-needle"></div>
-  <button class="today-btn" id="todayBtn" title="Jump to today">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="10"/>
-      <circle cx="12" cy="12" r="3" fill="var(--purple)"/>
+  <div class="timeline-needle" aria-hidden="true"></div>
+  <button class="today-btn" id="todayBtn" type="button" aria-label="Jump to today">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10" />
+      <circle cx="12" cy="12" r="3" fill="currentColor" />
     </svg>
-    today
+    Today
   </button>
-  <div class="timeline-dirs">
-    <span class="past">&larr; past</span>
-    <span class="future">future &rarr;</span>
+  <div class="timeline-dirs" aria-hidden="true">
+    <span>&larr; past</span>
+    <span>future &rarr;</span>
   </div>
-  <div class="timeline-fade-left"></div>
-  <div class="timeline-fade-right"></div>
-  <div class="timeline-track" id="timelineTrack">
-    <div class="timeline-ruler" id="timelineRuler"></div>
+  <div class="timeline-fade timeline-fade--left" aria-hidden="true"></div>
+  <div class="timeline-fade timeline-fade--right" aria-hidden="true"></div>
+  <div class="timeline-track" id="timelineTrack" role="group" tabindex="0" aria-label="Browse observation dates">
+    <div class="timeline-ruler" id="timelineRuler">
+      {ticks.map((tick) => tick.major ? (
+        <button
+          class:list={['timeline-tick', { 'timeline-tick--entry': tick.entry, 'timeline-tick--today': tick.today }]}
+          type="button"
+          data-timeline-date={tick.key}
+          data-entry={tick.entry ? '' : undefined}
+          data-today={tick.today ? '' : undefined}
+          aria-label={new Date(`${tick.key}T00:00:00.000Z`).toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+            timeZone: 'UTC',
+          })}
+        >
+          <span class="timeline-tick__dot" aria-hidden="true"></span>
+          <span class="timeline-tick__line" aria-hidden="true"></span>
+          <span class="timeline-tick__label" aria-hidden="true">{tick.label}</span>
+        </button>
+      ) : (
+        <span class="timeline-minor" aria-hidden="true"><span></span></span>
+      ))}
+    </div>
   </div>
 </div>
 
 <style>
   .timeline-bar {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    height: 72px;
-    background: linear-gradient(180deg, transparent 0%, var(--bg) 20%);
+    align-items: center;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--void) 82%, transparent), var(--void) 30%);
     border-top: 1px solid var(--border-subtle);
+    bottom: 0;
     display: flex;
     flex-direction: column;
-    align-items: center;
+    height: 72px;
     justify-content: center;
+    left: 0;
     overflow: hidden;
+    position: fixed;
+    right: 0;
     user-select: none;
     z-index: 50;
   }
 
   .timeline-needle {
+    background: var(--orbit-violet);
+    border-radius: 1px;
+    height: 18px;
+    left: 50%;
+    opacity: .8;
     position: absolute;
     top: 8px;
-    left: 50%;
     transform: translateX(-50%);
-    width: 2px;
-    height: 20px;
-    background: var(--purple);
-    border-radius: 1px;
-    box-shadow: 0 0 8px rgba(187, 146, 243, 0.6);
+    width: 1px;
     z-index: 10;
   }
 
   .timeline-needle::after {
-    content: '';
-    position: absolute;
-    bottom: -4px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 6px;
-    height: 6px;
-    background: var(--purple);
+    background: var(--orbit-violet);
     border-radius: 50%;
-    box-shadow: 0 0 10px rgba(187, 146, 243, 0.8);
+    bottom: -3px;
+    content: '';
+    height: 5px;
+    left: 50%;
+    position: absolute;
+    transform: translateX(-50%);
+    width: 5px;
   }
 
   .timeline-dirs {
-    position: absolute;
-    top: 6px;
-    left: 0;
-    right: 0;
+    color: var(--dim);
     display: flex;
+    font: 400 .55rem var(--mono-font);
     justify-content: space-between;
+    left: 0;
+    letter-spacing: .14em;
     padding: 0 24px;
-    font-size: 0.55em;
-    text-transform: uppercase;
-    letter-spacing: 3px;
-    color: var(--text-dim);
     pointer-events: none;
+    position: absolute;
+    right: 0;
+    text-transform: uppercase;
+    top: 7px;
   }
 
   .today-btn {
-    position: absolute;
-    top: 10px;
-    right: 20px;
-    z-index: 10;
-    display: flex;
     align-items: center;
-    gap: 5px;
-    background: var(--purple-bg);
-    border: 1px solid rgba(187, 146, 243, 0.3);
-    color: var(--purple);
-    padding: 4px 12px;
-    border-radius: 14px;
-    font-size: 0.65em;
-    font-family: var(--font);
+    background: var(--night);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    color: var(--orbit-violet);
     cursor: pointer;
-    transition: all 0.2s;
+    display: flex;
+    font: 400 .65rem var(--mono-font);
+    gap: 5px;
+    padding: 4px 11px;
+    position: absolute;
+    right: 20px;
+    top: 8px;
+    transition: background .18s ease, border-color .18s ease, color .18s ease;
+    z-index: 10;
   }
 
-  .today-btn:hover {
-    background: rgba(187, 146, 243, 0.22);
-    border-color: var(--purple);
-    box-shadow: 0 0 12px rgba(187, 146, 243, 0.3);
+  .today-btn:is(:hover, :focus-visible) {
+    background: var(--raised);
+    border-color: var(--orbit-violet);
+    color: var(--starlight);
   }
 
-  .today-btn svg {
-    width: 12px;
-    height: 12px;
-  }
+  .today-btn svg { height: 12px; width: 12px; }
 
   .timeline-track {
-    position: relative;
-    width: 100%;
+    cursor: grab;
     height: 48px;
     overflow-x: auto;
     overflow-y: hidden;
-    cursor: grab;
+    position: relative;
     scrollbar-width: none;
+    touch-action: pan-y;
+    width: 100%;
   }
 
   .timeline-track::-webkit-scrollbar { display: none; }
-  .timeline-track:active { cursor: grabbing; }
+  .timeline-track.is-dragging { cursor: grabbing; }
+  .timeline-track:focus-visible { outline-offset: -2px; }
 
   .timeline-ruler {
-    display: flex;
     align-items: flex-end;
+    display: flex;
     height: 100%;
-    padding: 0 50%;
     white-space: nowrap;
+    width: max-content;
   }
 
-  .timeline-fade-left,
-  .timeline-fade-right {
+  .timeline-ruler::before,
+  .timeline-ruler::after {
+    content: '';
+    flex: 0 0 50vw;
+  }
+
+  .timeline-tick {
+    align-items: end;
+    background: transparent;
+    border: 0;
+    color: var(--dim);
+    cursor: pointer;
+    display: grid;
+    flex: 0 0 80px;
+    grid-template-rows: 8px 18px 16px;
+    height: 48px;
+    justify-items: center;
+    padding: 4px 0 2px;
+    transition: background .18s ease, color .18s ease;
+  }
+
+  .timeline-tick:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--raised) 76%, transparent);
+    color: var(--starlight);
+    outline-offset: -2px;
+  }
+
+  .timeline-tick__dot {
+    align-self: center;
+    background: currentColor;
+    border-radius: 50%;
+    height: 5px;
+    visibility: hidden;
+    width: 5px;
+  }
+
+  .timeline-tick__line {
+    align-self: end;
+    background: var(--line);
+    height: 14px;
+    width: 1px;
+  }
+
+  .timeline-tick__label {
+    font: 400 .6rem var(--mono-font);
+    letter-spacing: .03em;
+  }
+
+  .timeline-tick--entry { color: var(--orbit-violet); }
+  .timeline-tick--entry .timeline-tick__dot { visibility: visible; }
+  .timeline-tick--entry .timeline-tick__line { background: currentColor; height: 18px; }
+  .timeline-tick--today:not(.timeline-tick--entry) { color: var(--fog); }
+  .timeline-tick--today .timeline-tick__line { background: var(--orbit-violet); }
+
+  .timeline-minor {
+    align-items: flex-end;
+    display: flex;
+    flex: 0 0 20px;
+    height: 48px;
+    justify-content: center;
+    padding-bottom: 18px;
+  }
+
+  .timeline-minor > span {
+    background: var(--border-subtle);
+    height: 8px;
+    width: 1px;
+  }
+
+  .timeline-fade {
+    bottom: 0;
+    pointer-events: none;
     position: absolute;
     top: 0;
-    bottom: 0;
     width: 80px;
     z-index: 5;
-    pointer-events: none;
   }
 
-  .timeline-fade-left {
+  .timeline-fade--left {
+    background: linear-gradient(90deg, var(--void), transparent);
     left: 0;
-    background: linear-gradient(90deg, var(--bg), transparent);
   }
 
-  .timeline-fade-right {
+  .timeline-fade--right {
+    background: linear-gradient(-90deg, var(--void), transparent);
     right: 0;
-    background: linear-gradient(-90deg, var(--bg), transparent);
+  }
+
+  @media (max-width: 600px) {
+    .timeline-dirs { padding-inline: 12px; }
+    .timeline-dirs span:last-child { visibility: hidden; }
+    .today-btn { right: 12px; }
+    .timeline-fade { width: 36px; }
   }
 </style>
 
 <script>
-  const ruler = document.getElementById('timelineRuler')!;
-  const track = document.getElementById('timelineTrack')!;
-  const todayBtn = document.getElementById('todayBtn')!;
+  const ruler = document.getElementById('timelineRuler');
+  const track = document.getElementById('timelineTrack');
+  const todayBtn = document.getElementById('todayBtn');
 
-  // Read entry dates from the page's data attribute
-  const bar = document.getElementById('timelineBar')!;
-  const entryDatesRaw = bar.dataset.entries || '';
-  const entryDates = new Set(entryDatesRaw.split(',').filter(Boolean));
+  if (ruler instanceof HTMLElement && track instanceof HTMLElement && todayBtn instanceof HTMLButtonElement) {
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const majorTicks = () => Array.from(ruler.querySelectorAll<HTMLButtonElement>('[data-timeline-date]'));
+    const todayTick = ruler.querySelector<HTMLButtonElement>('[data-today]');
 
-  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-
-  // Generate 6 months of ticks centered on today
-  const today = new Date();
-  const start = new Date(today.getFullYear(), today.getMonth() - 3, 1);
-  const end = new Date(today.getFullYear(), today.getMonth() + 3, 0);
-  const todayStr = today.toISOString().split('T')[0];
-
-  let current = new Date(start);
-  let todayTick: HTMLElement | null = null;
-
-  while (current <= end) {
-    const dateStr = current.toISOString().split('T')[0];
-    const day = current.getDate();
-    const isEntry = entryDates.has(dateStr);
-    const isToday = dateStr === todayStr;
-    const showLabel = day === 1 || day === 8 || day === 15 || day === 22 || isEntry;
-
-    if (showLabel) {
-      const group = document.createElement('div');
-      group.style.cssText = 'display:flex;flex-direction:column;align-items:center;min-width:80px;position:relative;padding-top:14px;cursor:pointer;';
-      group.dataset.date = dateStr;
-
-      if (isEntry) {
-        group.innerHTML = `
-          <div style="width:5px;height:5px;border-radius:50%;background:var(--purple);margin-bottom:3px;box-shadow:0 0 8px rgba(187,146,243,0.5);"></div>
-          <div style="width:1px;height:18px;background:var(--purple);margin-bottom:4px;box-shadow:0 0 6px rgba(187,146,243,0.4);"></div>
-          <div style="font-size:0.6em;color:var(--purple);letter-spacing:0.5px;">${months[current.getMonth()]} ${day}</div>
-        `;
-      } else {
-        group.innerHTML = `
-          <div style="width:1px;height:14px;background:var(--border);margin-bottom:4px;"></div>
-          <div style="font-size:0.6em;color:var(--text-dim);letter-spacing:0.5px;">${months[current.getMonth()]} ${day}</div>
-        `;
-      }
-
-      if (isToday) todayTick = group;
-
-      group.addEventListener('click', () => {
-        const event = new CustomEvent('timeline-select', { detail: { date: dateStr } });
-        window.dispatchEvent(event);
+    function scrollToTick(tick: HTMLButtonElement, smooth: boolean) {
+      const left = tick.offsetLeft - track.offsetWidth / 2 + tick.offsetWidth / 2;
+      track.scrollTo({
+        left,
+        behavior: smooth && !reducedMotion.matches ? 'smooth' : 'auto',
       });
-
-      ruler.appendChild(group);
-    } else {
-      const minor = document.createElement('div');
-      minor.style.cssText = 'display:flex;flex-direction:column;align-items:center;min-width:20px;padding-top:24px;';
-      minor.innerHTML = '<div style="width:1px;height:8px;background:var(--border-subtle);"></div>';
-      ruler.appendChild(minor);
     }
 
-    current.setDate(current.getDate() + 1);
-  }
-
-  // Scroll to today
-  function scrollToToday(smooth: boolean) {
-    if (todayTick) {
-      const target = todayTick.offsetLeft - track.offsetWidth / 2;
-      if (smooth) {
-        track.scrollTo({ left: target, behavior: 'smooth' });
-      } else {
-        track.scrollLeft = target;
-      }
+    function dispatchTimelineSelect(date: string | undefined) {
+      if (!date) return;
+      window.dispatchEvent(new CustomEvent('timeline-select', { detail: { date } }));
     }
-  }
 
-  requestAnimationFrame(() => scrollToToday(false));
-  todayBtn.addEventListener('click', () => scrollToToday(true));
+    function nearestTickIndex(ticks: HTMLButtonElement[]) {
+      const center = track.scrollLeft + track.offsetWidth / 2;
+      let closestIndex = 0;
+      let closestDistance = Infinity;
+      ticks.forEach((tick, index) => {
+        const distance = Math.abs(tick.offsetLeft + tick.offsetWidth / 2 - center);
+        if (distance < closestDistance) {
+          closestDistance = distance;
+          closestIndex = index;
+        }
+      });
+      return closestIndex;
+    }
 
-  // Drag to scroll
-  let isDragging = false;
-  let startX = 0;
-  let scrollLeft = 0;
+    function snapToNearest() {
+      const ticks = majorTicks();
+      if (ticks.length === 0) return;
+      const closestTick = ticks[nearestTickIndex(ticks)];
+      scrollToTick(closestTick, true);
+      dispatchTimelineSelect(closestTick.dataset.timelineDate);
+    }
 
-  track.addEventListener('mousedown', (e) => {
-    isDragging = true;
-    startX = e.pageX - track.offsetLeft;
-    scrollLeft = track.scrollLeft;
-  });
-  track.addEventListener('mouseleave', () => isDragging = false);
-  track.addEventListener('mouseup', () => {
-    isDragging = false;
-    // Snap to nearest labeled tick
-    snapToNearest();
-  });
-  track.addEventListener('mousemove', (e) => {
-    if (!isDragging) return;
-    e.preventDefault();
-    const x = e.pageX - track.offsetLeft;
-    track.scrollLeft = scrollLeft - (x - startX) * 1.5;
-  });
-
-  function snapToNearest() {
-    const center = track.scrollLeft + track.offsetWidth / 2;
-    const ticks = ruler.querySelectorAll<HTMLElement>('[data-date]');
-    let closestTick: HTMLElement | null = null;
-    let closestDist = Infinity;
-
-    ticks.forEach(tick => {
-      const dist = Math.abs(tick.offsetLeft + tick.offsetWidth / 2 - center);
-      if (dist < closestDist) {
-        closestDist = dist;
-        closestTick = tick;
-      }
+    requestAnimationFrame(() => {
+      if (todayTick) scrollToTick(todayTick, false);
     });
 
-    if (closestTick) {
-      const target = closestTick.offsetLeft - track.offsetWidth / 2 + closestTick.offsetWidth / 2;
-      track.scrollTo({ left: target, behavior: 'smooth' });
+    todayBtn.addEventListener('click', () => {
+      if (todayTick) scrollToTick(todayTick, true);
+    });
 
-      const event = new CustomEvent('timeline-select', { detail: { date: closestTick.dataset.date } });
-      window.dispatchEvent(event);
-    }
+    let dragging = false;
+    let startX = 0;
+    let startScrollLeft = 0;
+    let pressedTick: HTMLButtonElement | null = null;
+    let pointerMoved = false;
+
+    track.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      dragging = true;
+      startX = event.clientX;
+      startScrollLeft = track.scrollLeft;
+      pressedTick = event.target instanceof Element
+        ? event.target.closest<HTMLButtonElement>('[data-timeline-date]')
+        : null;
+      pointerMoved = false;
+      track.classList.add('is-dragging');
+      track.setPointerCapture(event.pointerId);
+    });
+
+    track.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      event.preventDefault();
+      if (Math.abs(event.clientX - startX) > 3) pointerMoved = true;
+      track.scrollLeft = startScrollLeft - (event.clientX - startX);
+    });
+
+    track.addEventListener('pointerup', (event) => {
+      if (!dragging) return;
+      dragging = false;
+      track.classList.remove('is-dragging');
+      if (track.hasPointerCapture(event.pointerId)) track.releasePointerCapture(event.pointerId);
+      snapToNearest();
+    });
+
+    track.addEventListener('pointercancel', (event) => {
+      dragging = false;
+      pressedTick = null;
+      pointerMoved = false;
+      track.classList.remove('is-dragging');
+      if (track.hasPointerCapture(event.pointerId)) track.releasePointerCapture(event.pointerId);
+    });
+
+    // Pointer capture can retarget a button's click to the track. Delegate the
+    // click and fall back to the original pressed tick so activation remains
+    // semantic for pointer, touch, and keyboard input.
+    track.addEventListener('click', (event) => {
+      const clickedTick = event.target instanceof Element
+        ? event.target.closest<HTMLButtonElement>('[data-timeline-date]')
+        : null;
+      const tick = clickedTick || (!pointerMoved ? pressedTick : null);
+      pressedTick = null;
+      pointerMoved = false;
+      dispatchTimelineSelect(tick?.dataset.timelineDate);
+    });
+
+    track.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      const ticks = majorTicks();
+      if (ticks.length === 0) return;
+      event.preventDefault();
+
+      const focusedIndex = ticks.findIndex((tick) => tick === document.activeElement);
+      const currentIndex = focusedIndex >= 0 ? focusedIndex : nearestTickIndex(ticks);
+      const direction = event.key === 'ArrowLeft' ? -1 : 1;
+      const nextIndex = Math.min(ticks.length - 1, Math.max(0, currentIndex + direction));
+      const nextTick = ticks[nextIndex];
+      nextTick.focus({ preventScroll: true });
+      scrollToTick(nextTick, true);
+    });
   }
 </script>
