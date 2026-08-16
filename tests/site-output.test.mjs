@@ -52,6 +52,11 @@ test('article and day routes share prose styling and exclude the blank draft rou
   await assert.rejects(page('til', '2026', '04', 'contributing-to-pytorch'), { code: 'ENOENT' });
 });
 
+test('day route exposes its date as the primary heading', async () => {
+  const day = await page('til', 'day', '2026', '06', '13');
+  assert.match(day, /<h1 class="article-date"[^>]*>June 13, 2026<\/h1>/);
+});
+
 test('Reader exposes published days, same-day tabs, prose, and accessible timeline controls', async () => {
   const html = await page('til', 'scroll');
   assert.match(html, /data-reader-day="2026-06-13"/);

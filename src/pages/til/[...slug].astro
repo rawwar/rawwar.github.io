@@ -29,7 +29,7 @@ const formattedDate = entry.data.date.toLocaleDateString('en-US', {
       <div class="article-date">{formattedDate}</div>
       <h1>{entry.data.title}</h1>
       <div class="article-tags">
-        {entry.data.tags.map(tag => <span class="tag">{tag}</span>)}
+        {entry.data.tags.map(tag => <span class="article-tag">{tag}</span>)}
       </div>
       <ArticleProse>
         <Content />

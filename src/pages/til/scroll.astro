@@ -107,7 +107,7 @@ const entryDates = days.map((day) => day.dateKey);
                   hidden={entryIndex !== 0}
                 >
                   <h2>{entry.data.title}</h2>
-                  <span class="tag reader-entry__tag">{entry.data.tags[0]}</span>
+                  <span class="reader-entry__tag">{entry.data.tags[0]}</span>
                   <ArticleProse>
                     <Content />
                   </ArticleProse>
@@ -239,8 +239,13 @@ const entryDates = days.map((day) => day.dateKey);
   }
 
   .reader-entry__tag {
+    background: var(--purple-bg);
+    border-radius: var(--radius-pill);
+    color: var(--orbit-violet);
+    display: inline-block;
     font: 400 .65rem var(--mono-font);
     margin-bottom: 30px;
+    padding: 2px 10px;
   }
 
   .reader__empty {

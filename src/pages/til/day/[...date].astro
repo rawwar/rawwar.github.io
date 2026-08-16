@@ -35,14 +35,14 @@ const formattedDate = day.date.toLocaleDateString('en-US', {
   <main class="article-page">
     <div class="article-shell">
       <a href="/til/" class="back-link">All notes</a>
-      <div class="article-date">{formattedDate}</div>
+      <h1 class="article-date">{formattedDate}</h1>
       {rendered.map(({ entry, Content }) => (
         <article class="day-entry-block">
           <h2 class="day-entry-title">
             <a href={`/til/${entry.id}/`}>{entry.data.title}</a>
           </h2>
           <div class="article-tags">
-            {entry.data.tags.map(tag => <span class="tag">{tag}</span>)}
+            {entry.data.tags.map(tag => <span class="article-tag">{tag}</span>)}
           </div>
           <ArticleProse>
             <Content />
