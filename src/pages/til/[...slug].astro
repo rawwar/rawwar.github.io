@@ -1,10 +1,12 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getCollection, render } from 'astro:content';
+import ArticleProse from '../../components/ArticleProse.astro';
+import { getPublishedTil } from '../../lib/til';
 
 export async function getStaticPaths() {
-  const allTil = await getCollection('til');
-  return allTil.map(entry => ({
+  const allTil = getPublishedTil(await getCollection('til'));
+  return allTil.map((entry) => ({
     params: { slug: entry.id },
     props: { entry },
   }));
@@ -20,20 +22,20 @@ const formattedDate = entry.data.date.toLocaleDateString('en-US', {
 });
 ---
 
-<BaseLayout title={`${entry.data.title} — TIL`}>
-  <div class="article-page">
-    <article class="article-content">
-      <a href="/til/" class="back-link">&larr; All TILs</a>
+<BaseLayout title={`${entry.data.title} — TIL`} description={entry.data.description}>
+  <main class="article-page">
+    <article class="article-shell">
+      <a href="/til/" class="back-link">All notes</a>
       <div class="article-date">{formattedDate}</div>
       <h1>{entry.data.title}</h1>
       <div class="article-tags">
         {entry.data.tags.map(tag => <span class="tag">{tag}</span>)}
       </div>
-      <div class="article-body">
+      <ArticleProse>
         <Content />
-      </div>
+      </ArticleProse>
     </article>
-  </div>
+  </main>
 </BaseLayout>
 
 <style>
@@ -44,32 +46,28 @@ const formattedDate = entry.data.date.toLocaleDateString('en-US', {
     min-height: calc(100vh - 53px);
   }
 
-  .article-content {
-    max-width: 720px;
+  .article-shell {
+    max-width: var(--reading-width);
     width: 100%;
   }
 
   .back-link {
-    color: var(--text-dim);
-    font-size: 0.8em;
+    color: var(--dim);
+    font: 400 .72rem var(--mono-font);
     display: inline-block;
     margin-bottom: 24px;
     transition: color 0.2s;
   }
 
   .back-link:hover {
-    color: var(--purple);
+    color: var(--solar-amber);
   }
 
   .article-date {
-    color: var(--purple);
-    font-size: 0.75em;
+    color: var(--orbit-violet);
+    font: 400 .72rem var(--mono-font);
     text-transform: uppercase;
     letter-spacing: 2px;
-    margin-bottom: 8px;
-  }
-
-  h1 {
     margin-bottom: 12px;
   }
 
@@ -79,19 +77,14 @@ const formattedDate = entry.data.date.toLocaleDateString('en-US', {
     margin-bottom: 32px;
   }
 
-  .article-body {
-    color: var(--text-body);
-    font-size: 0.88em;
-    line-height: 1.9;
-  }
-
-  .article-body :global(p) {
-    margin-bottom: 16px;
+  h1 {
+    font-size: clamp(2rem, 5vw, 3rem);
+    margin: 0 0 16px;
   }
 
   @media (max-width: 768px) {
     .article-page {
-      padding: 24px 16px;
+      padding: 28px 18px;
     }
   }
 </style>

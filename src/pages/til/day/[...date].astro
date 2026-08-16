@@ -1,10 +1,11 @@
 ---
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { getCollection, render } from 'astro:content';
-import { groupByDay } from '../../../lib/til';
+import ArticleProse from '../../../components/ArticleProse.astro';
+import { getPublishedTil, groupByDay } from '../../../lib/til';
 
 export async function getStaticPaths() {
-  const allTil = await getCollection('til');
+  const allTil = getPublishedTil(await getCollection('til'));
   const days = groupByDay(allTil);
   return days.map((day) => ({
     params: { date: day.dateKey.replaceAll('-', '/') }, // e.g. '2026/06/13'
@@ -30,10 +31,10 @@ const formattedDate = day.date.toLocaleDateString('en-US', {
 });
 ---
 
-<BaseLayout title={`TIL — ${formattedDate}`}>
-  <div class="article-page">
-    <div class="article-content">
-      <a href="/til/" class="back-link">&larr; All TILs</a>
+<BaseLayout title={`TIL — ${formattedDate}`} description={`Technical notes published on ${formattedDate}.`}>
+  <main class="article-page">
+    <div class="article-shell">
+      <a href="/til/" class="back-link">All notes</a>
       <div class="article-date">{formattedDate}</div>
       {rendered.map(({ entry, Content }) => (
         <article class="day-entry-block">
@@ -43,13 +44,13 @@ const formattedDate = day.date.toLocaleDateString('en-US', {
           <div class="article-tags">
             {entry.data.tags.map(tag => <span class="tag">{tag}</span>)}
           </div>
-          <div class="article-body">
+          <ArticleProse>
             <Content />
-          </div>
+          </ArticleProse>
         </article>
       ))}
     </div>
-  </div>
+  </main>
 </BaseLayout>
 
 <style>
@@ -60,45 +61,40 @@ const formattedDate = day.date.toLocaleDateString('en-US', {
     min-height: calc(100vh - 53px);
   }
 
-  .article-content {
-    max-width: 720px;
+  .article-shell {
+    max-width: var(--reading-width);
     width: 100%;
   }
 
   .back-link {
-    color: var(--text-dim);
-    font-size: 0.8em;
+    color: var(--dim);
+    font: 400 .72rem var(--mono-font);
     display: inline-block;
     margin-bottom: 24px;
     transition: color 0.2s;
   }
 
   .back-link:hover {
-    color: var(--purple);
+    color: var(--solar-amber);
   }
 
   .article-date {
-    color: var(--purple);
-    font-size: 0.75em;
+    color: var(--orbit-violet);
+    font: 400 .72rem var(--mono-font);
     text-transform: uppercase;
     letter-spacing: 2px;
     margin-bottom: 32px;
   }
 
-  .day-entry-block {
+  .day-entry-block + .day-entry-block {
     border-top: 1px solid var(--border-subtle);
     padding-top: 32px;
     margin-top: 32px;
   }
 
-  .day-entry-block:first-of-type {
-    border-top: none;
-    padding-top: 0;
-    margin-top: 0;
-  }
-
   .day-entry-title {
-    margin-bottom: 12px;
+    font-size: clamp(1.75rem, 4vw, 2.4rem);
+    margin: 0 0 12px;
   }
 
   .day-entry-title a {
@@ -106,7 +102,7 @@ const formattedDate = day.date.toLocaleDateString('en-US', {
   }
 
   .day-entry-title a:hover {
-    color: var(--purple);
+    color: var(--solar-amber);
   }
 
   .article-tags {
@@ -116,19 +112,9 @@ const formattedDate = day.date.toLocaleDateString('en-US', {
     margin-bottom: 24px;
   }
 
-  .article-body {
-    color: var(--text-body);
-    font-size: 0.88em;
-    line-height: 1.9;
-  }
-
-  .article-body :global(p) {
-    margin-bottom: 16px;
-  }
-
   @media (max-width: 768px) {
     .article-page {
-      padding: 24px 16px;
+      padding: 28px 18px;
     }
   }
 </style>

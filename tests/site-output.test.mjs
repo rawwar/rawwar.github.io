@@ -41,3 +41,12 @@ test('TIL index renders published chronological rows and topic filters', async (
   assert.doesNotMatch(html, /contributing-to-pytorch/i);
   assert.doesNotMatch(html, /class="[^"]*til-card/);
 });
+
+test('article and day routes share prose styling and exclude the blank draft route', async () => {
+  const article = await page('til', '2026', '06', 'glibc-internals');
+  const day = await page('til', 'day', '2026', '06', '13');
+  assert.match(article, /class="article-prose"/);
+  assert.match(day, /class="article-prose"/);
+  assert.match(article, />All notes</);
+  await assert.rejects(page('til', '2026', '04', 'contributing-to-pytorch'), { code: 'ENOENT' });
+});
