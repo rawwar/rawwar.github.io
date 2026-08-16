@@ -22,6 +22,20 @@ export function toDateKey(d: Date): string {
   return d.toISOString().split('T')[0];
 }
 
+export function isPublishedTil(entry: TilEntry): boolean {
+  return entry.data.title.trim().length > 0
+    && entry.data.description.trim().length > 0;
+}
+
+export function getPublishedTil(entries: TilEntry[]): TilEntry[] {
+  return entries
+    .filter(isPublishedTil)
+    .sort((a, b) => {
+      const byDate = b.data.date.getTime() - a.data.date.getTime();
+      return byDate || a.data.title.localeCompare(b.data.title);
+    });
+}
+
 /**
  * Group flat TIL entries by calendar day.
  * - Days are returned newest-first (date descending), matching the rest of the site.
