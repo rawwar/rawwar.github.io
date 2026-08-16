@@ -2,6 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getCollection, render } from 'astro:content';
 import ArticleProse from '../../components/ArticleProse.astro';
+import { formatLongUtcDate } from '../../lib/date';
 import { getPublishedTil } from '../../lib/til';
 
 export async function getStaticPaths() {
@@ -15,11 +16,7 @@ export async function getStaticPaths() {
 const { entry } = Astro.props;
 const { Content } = await render(entry);
 
-const formattedDate = entry.data.date.toLocaleDateString('en-US', {
-  year: 'numeric',
-  month: 'long',
-  day: 'numeric',
-});
+const formattedDate = formatLongUtcDate(entry.data.date);
 ---
 
 <BaseLayout title={`${entry.data.title} — TIL`} description={entry.data.description}>
@@ -73,6 +70,7 @@ const formattedDate = entry.data.date.toLocaleDateString('en-US', {
 
   .article-tags {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 32px;
   }

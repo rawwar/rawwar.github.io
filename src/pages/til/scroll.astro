@@ -4,6 +4,7 @@ import ArticleProse from '../../components/ArticleProse.astro';
 import TimelineScroller from '../../components/TimelineScroller.astro';
 import ViewToggle from '../../components/ViewToggle.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { formatLongUtcDate } from '../../lib/date';
 import { getPublishedTil, groupByDay } from '../../lib/til';
 
 const publishedTil = getPublishedTil(await getCollection('til'));
@@ -62,12 +63,7 @@ const entryDates = days.map((day) => day.dateKey);
     {renderedDays.length > 0 ? (
       <div id="daysContainer">
         {renderedDays.map((day, dayIndex) => {
-          const formattedDate = day.date.toLocaleDateString('en-US', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-            timeZone: 'UTC',
-          });
+          const formattedDate = formatLongUtcDate(day.date);
 
           return (
             <section

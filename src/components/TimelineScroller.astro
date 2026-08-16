@@ -1,35 +1,13 @@
 ---
+import { formatLongUtcDate } from '../lib/date';
+import { buildTimelineTicks } from '../lib/timeline';
+
 interface Props {
   entryDates: string[];
 }
 
 const { entryDates } = Astro.props;
-const entrySet = new Set(entryDates);
-const DAY = 86_400_000;
-const today = new Date();
-today.setUTCHours(0, 0, 0, 0);
-const todayKey = today.toISOString().slice(0, 10);
-const earliestEntry = entryDates.length
-  ? new Date(`${[...entryDates].sort()[0]}T00:00:00.000Z`)
-  : today;
-const start = new Date(Math.min(earliestEntry.getTime(), today.getTime() - 90 * DAY));
-start.setUTCDate(1);
-const end = new Date(today.getTime() + 35 * DAY);
-const ticks: { key: string; label: string; entry: boolean; today: boolean; major: boolean }[] = [];
-
-for (let time = start.getTime(); time <= end.getTime(); time += DAY) {
-  const date = new Date(time);
-  const key = date.toISOString().slice(0, 10);
-  const isToday = key === todayKey;
-  const entry = entrySet.has(key);
-  ticks.push({
-    key,
-    label: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }),
-    entry,
-    today: isToday,
-    major: entry || isToday || [1, 8, 15, 22].includes(date.getUTCDate()),
-  });
-}
+const { ticks } = buildTimelineTicks(entryDates, new Date());
 ---
 
 <div class="timeline-bar" id="timelineBar">
@@ -48,7 +26,7 @@ for (let time = start.getTime(); time <= end.getTime(); time += DAY) {
   <div class="timeline-fade timeline-fade--left" aria-hidden="true"></div>
   <div class="timeline-fade timeline-fade--right" aria-hidden="true"></div>
   <div class="timeline-track" id="timelineTrack" role="group" tabindex="0" aria-label="Browse observation dates">
-    <div class="timeline-ruler" id="timelineRuler">
+    <div class="timeline-ruler" id="timelineRuler" data-entry-dates={JSON.stringify(entryDates)}>
       {ticks.map((tick) => tick.major ? (
         <button
           class:list={['timeline-tick', { 'timeline-tick--entry': tick.entry, 'timeline-tick--today': tick.today }]}
@@ -56,12 +34,7 @@ for (let time = start.getTime(); time <= end.getTime(); time += DAY) {
           data-timeline-date={tick.key}
           data-entry={tick.entry ? '' : undefined}
           data-today={tick.today ? '' : undefined}
-          aria-label={new Date(`${tick.key}T00:00:00.000Z`).toLocaleDateString('en-US', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-            timeZone: 'UTC',
-          })}
+          aria-label={formatLongUtcDate(new Date(`${tick.key}T00:00:00.000Z`))}
         >
           <span class="timeline-tick__dot" aria-hidden="true"></span>
           <span class="timeline-tick__line" aria-hidden="true"></span>
@@ -71,6 +44,16 @@ for (let time = start.getTime(); time <= end.getTime(); time += DAY) {
         <span class="timeline-minor" aria-hidden="true"><span></span></span>
       ))}
     </div>
+    <template id="timelineMajorTemplate">
+      <button class="timeline-tick" type="button">
+        <span class="timeline-tick__dot" aria-hidden="true"></span>
+        <span class="timeline-tick__line" aria-hidden="true"></span>
+        <span class="timeline-tick__label" aria-hidden="true"></span>
+      </button>
+    </template>
+    <template id="timelineMinorTemplate">
+      <span class="timeline-minor" aria-hidden="true"><span></span></span>
+    </template>
   </div>
 </div>
 
@@ -278,12 +261,63 @@ for (let time = start.getTime(); time <= end.getTime(); time += DAY) {
 </style>
 
 <script>
+  import { formatLongUtcDate } from '../lib/date';
+  import { buildTimelineTicks, isPointerDragActive, type TimelineTick } from '../lib/timeline';
+
   const ruler = document.getElementById('timelineRuler');
   const track = document.getElementById('timelineTrack');
   const todayBtn = document.getElementById('todayBtn');
+  const majorTemplate = document.getElementById('timelineMajorTemplate');
+  const minorTemplate = document.getElementById('timelineMinorTemplate');
 
-  if (ruler instanceof HTMLElement && track instanceof HTMLElement && todayBtn instanceof HTMLButtonElement) {
+  if (
+    ruler instanceof HTMLElement
+    && track instanceof HTMLElement
+    && todayBtn instanceof HTMLButtonElement
+    && majorTemplate instanceof HTMLTemplateElement
+    && minorTemplate instanceof HTMLTemplateElement
+  ) {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    function createRuntimeTick(tick: TimelineTick): Element | null {
+      if (!tick.major) {
+        return minorTemplate.content.firstElementChild?.cloneNode(true) as Element | null;
+      }
+
+      const node = majorTemplate.content.firstElementChild?.cloneNode(true);
+      if (!(node instanceof HTMLButtonElement)) return null;
+      node.classList.toggle('timeline-tick--entry', tick.entry);
+      node.classList.toggle('timeline-tick--today', tick.today);
+      node.dataset.timelineDate = tick.key;
+      if (tick.entry) node.dataset.entry = '';
+      if (tick.today) node.dataset.today = '';
+      node.setAttribute('aria-label', formatLongUtcDate(new Date(`${tick.key}T00:00:00.000Z`)));
+      const label = node.querySelector<HTMLElement>('.timeline-tick__label');
+      if (label) label.textContent = tick.label;
+      return node;
+    }
+
+    function rebuildFromBrowserClock() {
+      let parsedEntryDates: unknown = [];
+      try {
+        parsedEntryDates = JSON.parse(ruler.dataset.entryDates || '[]');
+      } catch {
+        parsedEntryDates = [];
+      }
+      const entryDates = Array.isArray(parsedEntryDates)
+        ? parsedEntryDates.filter((date): date is string => typeof date === 'string')
+        : [];
+      const runtimeRuler = buildTimelineTicks(entryDates, new Date());
+      const fragment = document.createDocumentFragment();
+      runtimeRuler.ticks.forEach((tick) => {
+        const node = createRuntimeTick(tick);
+        if (node) fragment.append(node);
+      });
+      ruler.replaceChildren(fragment);
+    }
+
+    rebuildFromBrowserClock();
+
     const majorTicks = () => Array.from(ruler.querySelectorAll<HTMLButtonElement>('[data-timeline-date]'));
     const todayTick = ruler.querySelector<HTMLButtonElement>('[data-today]');
 
@@ -335,6 +369,7 @@ for (let time = start.getTime(); time <= end.getTime(); time += DAY) {
     let startScrollLeft = 0;
     let pressedTick: HTMLButtonElement | null = null;
     let pointerMoved = false;
+    let suppressNextClick = false;
 
     track.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
@@ -351,8 +386,9 @@ for (let time = start.getTime(); time <= end.getTime(); time += DAY) {
 
     track.addEventListener('pointermove', (event) => {
       if (!dragging) return;
+      pointerMoved = isPointerDragActive(pointerMoved, startX, event.clientX);
+      if (!pointerMoved) return;
       event.preventDefault();
-      if (Math.abs(event.clientX - startX) > 3) pointerMoved = true;
       track.scrollLeft = startScrollLeft - (event.clientX - startX);
     });
 
@@ -361,7 +397,14 @@ for (let time = start.getTime(); time <= end.getTime(); time += DAY) {
       dragging = false;
       track.classList.remove('is-dragging');
       if (track.hasPointerCapture(event.pointerId)) track.releasePointerCapture(event.pointerId);
-      snapToNearest();
+      if (pointerMoved) {
+        pressedTick = null;
+        suppressNextClick = true;
+        snapToNearest();
+        window.setTimeout(() => {
+          suppressNextClick = false;
+        }, 0);
+      }
     });
 
     track.addEventListener('pointercancel', (event) => {
@@ -376,6 +419,11 @@ for (let time = start.getTime(); time <= end.getTime(); time += DAY) {
     // click and fall back to the original pressed tick so activation remains
     // semantic for pointer, touch, and keyboard input.
     track.addEventListener('click', (event) => {
+      if (suppressNextClick) {
+        suppressNextClick = false;
+        event.preventDefault();
+        return;
+      }
       const clickedTick = event.target instanceof Element
         ? event.target.closest<HTMLButtonElement>('[data-timeline-date]')
         : null;

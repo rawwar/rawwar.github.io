@@ -58,7 +58,7 @@ const topicsJson = JSON.stringify(
   <script define:vars={{ topicsJson }}>
     window.__TOPICS__ = JSON.parse(topicsJson);
   </script>
-  <script is:inline src="/scripts/blackhole.js"></script>
+  <script is:inline type="module" src="/scripts/blackhole.js"></script>
 </BaseLayout>
 
 <style>

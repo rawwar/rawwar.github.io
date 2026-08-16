@@ -25,7 +25,9 @@ test('About renders the learning loop, work rows, dialogs, and real recent notes
   assert.match(html, /data-learning-loop/);
   assert.match(html, /01 in orbit/);
   assert.match(html, /02 published/);
-  assert.match(html, /<dialog[^>]+id="work-data-engineering"/);
+  for (const id of ['data-engineering', 'python-ml', 'cloud-infra', 'open-source']) {
+    assert.match(html, new RegExp(`<dialog[^>]+id="work-${id}"`));
+  }
   assert.match(html, /glibc Internals/);
   assert.match(html, /The vDSO/);
   assert.doesNotMatch(html, /No TIL entries yet/);
@@ -40,6 +42,8 @@ test('TIL index renders published chronological rows and topic filters', async (
   assert.match(html, /The vDSO/);
   assert.doesNotMatch(html, /contributing-to-pytorch/i);
   assert.doesNotMatch(html, /class="[^"]*til-card/);
+  assert.match(html, /<section[^>]+aria-labelledby="til-day-2026-06-13"/);
+  assert.match(html, /<h2[^>]+id="til-day-2026-06-13"[^>]*>\s*<a[^>]+>\s*<time/);
 });
 
 test('article and day routes share prose styling and exclude the blank draft route', async () => {
@@ -55,6 +59,7 @@ test('article and day routes share prose styling and exclude the blank draft rou
 test('day route exposes its date as the primary heading', async () => {
   const day = await page('til', 'day', '2026', '06', '13');
   assert.match(day, /<h1 class="article-date"[^>]*>June 13, 2026<\/h1>/);
+  assert.match(day, /\.article-date\[[^\]]+\]\{[^}]*margin:0 0 32px/);
 });
 
 test('Reader exposes published days, same-day tabs, prose, and accessible timeline controls', async () => {

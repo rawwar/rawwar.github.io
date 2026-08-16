@@ -7,7 +7,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "node --experimental-strip-types --test src/lib/til.test.ts",
+    "test": "node --experimental-strip-types --test src/lib/*.test.ts tests/someday-state.test.mjs",
     "test:site": "npm run build && node --test tests/site-output.test.mjs",
     "test:source": "node --test tests/source-guard.test.mjs"
   },

@@ -1,5 +1,6 @@
 ---
 import type { TilEntry } from '../lib/til';
+import { formatCompactUtcDate } from '../lib/date';
 
 interface Props {
   entry: TilEntry;
@@ -8,11 +9,7 @@ interface Props {
 
 const { entry, variant = 'index' } = Astro.props;
 const href = `/til/${entry.id}/`;
-const date = entry.data.date.toLocaleDateString('en-US', {
-  day: '2-digit',
-  month: 'short',
-  year: 'numeric',
-});
+const date = formatCompactUtcDate(entry.data.date);
 ---
 
 <a

@@ -4,6 +4,7 @@ import TilEntryRow from '../../components/TilEntryRow.astro';
 import TilFilters from '../../components/TilFilters.astro';
 import ViewToggle from '../../components/ViewToggle.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { formatLongUtcDate } from '../../lib/date';
 import { getPublishedTil, groupByDay } from '../../lib/til';
 
 const publishedTil = getPublishedTil(await getCollection('til'));
@@ -36,21 +37,24 @@ const publishedCount = String(publishedTil.length).padStart(2, '0');
 
     {days.length > 0 ? (
       <div class="til-days">
-        {days.map((day) => (
-          <section class="til-day" data-til-day={day.dateKey}>
-            <div class="til-day__rail">
-              <a href={`/til/day/${day.dateKey.replaceAll('-', '/')}/`}>
-                <time datetime={day.date.toISOString()}>
-                  {day.date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
-                </time>
+        {days.map((day) => {
+          const headingId = `til-day-${day.dateKey}`;
+          return (
+            <section class="til-day" data-til-day={day.dateKey} aria-labelledby={headingId}>
+              <div class="til-day__rail">
+                <h2 id={headingId}>
+                  <a href={`/til/day/${day.dateKey.replaceAll('-', '/')}/`}>
+                    <time datetime={day.date.toISOString()}>{formatLongUtcDate(day.date)}</time>
+                  </a>
+                </h2>
                 <span>{day.entries.length} {day.entries.length === 1 ? 'observation' : 'observations'}</span>
-              </a>
-            </div>
-            <div class="til-day__entries">
-              {day.entries.map((entry) => <TilEntryRow entry={entry} variant="index" />)}
-            </div>
-          </section>
-        ))}
+              </div>
+              <div class="til-day__entries">
+                {day.entries.map((entry) => <TilEntryRow entry={entry} variant="index" />)}
+              </div>
+            </section>
+          );
+        })}
       </div>
     ) : (
       <p class="til-index__empty">No published observations yet.</p>
@@ -67,9 +71,10 @@ const publishedCount = String(publishedTil.length).padStart(2, '0');
   .til-day { display: grid; grid-template-columns: minmax(150px, 22%) minmax(0, 1fr); min-height: 132px; }
   .til-day__rail { border-right: 1px solid var(--line); padding: 30px 28px 30px 0; position: relative; }
   .til-day__rail::after { background: var(--orbit-violet); border-radius: 50%; content: ''; height: 7px; position: absolute; right: -4px; top: 38px; width: 7px; }
-  .til-day__rail a { display: grid; gap: 5px; }
+  .til-day__rail h2 { font: inherit; margin: 0; }
+  .til-day__rail a { display: block; }
   .til-day__rail time { color: var(--starlight); font: 400 .82rem var(--mono-font); line-height: 1.45; }
-  .til-day__rail span { color: var(--dim); font: 400 .66rem var(--mono-font); letter-spacing: .04em; text-transform: uppercase; }
+  .til-day__rail > span { color: var(--dim); display: block; font: 400 .66rem var(--mono-font); letter-spacing: .04em; margin-top: 5px; text-transform: uppercase; }
   .til-day__rail a:is(:hover, :focus-visible) time { color: var(--solar-amber); }
   .til-day__entries { padding-left: clamp(24px, 4vw, 62px); }
   .til-index__empty { color: var(--dim); margin: 54px 0; }
@@ -77,9 +82,9 @@ const publishedCount = String(publishedTil.length).padStart(2, '0');
   @media (max-width: 640px) {
     .til-index__header { align-items: start; flex-direction: column; }
     .til-day { display: block; padding: 26px 0 0; }
-    .til-day__rail { border: 0; padding: 0 0 10px; }
+    .til-day__rail { align-items: baseline; border: 0; display: flex; gap: 10px; padding: 0 0 10px; }
     .til-day__rail::after { display: none; }
-    .til-day__rail a { display: flex; gap: 10px; }
+    .til-day__rail > span { margin-top: 0; }
     .til-day__entries { padding-left: 0; }
   }
 </style>

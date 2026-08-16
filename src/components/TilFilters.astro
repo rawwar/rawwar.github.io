@@ -51,12 +51,17 @@ const { filters, total } = Astro.props;
   buttons.forEach((button) => {
     button.addEventListener('click', () => applyFilter(button.dataset.tilFilter || 'all'));
   });
-  const initial = new URL(window.location.href).searchParams.get('tag') || 'all';
-  applyFilter(buttons.some((button) => button.dataset.tilFilter === initial) ? initial : 'all', false);
-  window.addEventListener('popstate', () => {
-    const tag = new URL(window.location.href).searchParams.get('tag') || 'all';
-    applyFilter(buttons.some((button) => button.dataset.tilFilter === tag) ? tag : 'all', false);
-  });
+
+  function applyLocationFilter() {
+    const requestedTag = new URL(window.location.href).searchParams.get('tag') || 'all';
+    const validTag = buttons.some((button) => button.dataset.tilFilter === requestedTag)
+      ? requestedTag
+      : 'all';
+    applyFilter(validTag, requestedTag !== validTag);
+  }
+
+  applyLocationFilter();
+  window.addEventListener('popstate', applyLocationFilter);
 </script>
 
 <style>

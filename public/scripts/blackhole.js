@@ -1,5 +1,10 @@
 // Black Hole Canvas — Gargantua-inspired with orbiting topic stars
 // Supports Stars ↔ Cards view toggle with animated transition
+import {
+  calculateOrbitRadius,
+  createLatestTransitionScheduler,
+} from './someday-state.js';
+
 (function () {
   const canvas = document.getElementById('space');
   if (!canvas) return;
@@ -20,7 +25,7 @@
   let currentView = 'stars'; // 'stars' | 'cards'
   let drawStars = true; // whether to render topic stars on canvas
 
-  function resize() {
+  function resizeCanvas() {
     W = canvas.width = window.innerWidth;
     H = canvas.height = window.innerHeight;
     cx = W / 2;
@@ -29,11 +34,11 @@
     diskInner = bhRadius + 8;
     diskOuter = Math.max(130, Math.min(190, Math.min(W, H) * 0.22));
   }
-  resize();
-  window.addEventListener('resize', resize);
+  resizeCanvas();
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const transitionMs = () => reducedMotion.matches ? 0 : 1300;
+  const transitions = createLatestTransitionScheduler();
 
   function syncMotionPreference() {
     document.getElementById('spacePage')?.classList.toggle('reduced-motion', reducedMotion.matches);
@@ -51,17 +56,49 @@
 
   // Create orbiting stars
   const stars = topics.map((topic, i) => {
-    const orbitRadius = 120 + Math.random() * (Math.min(W, H) * 0.32);
     const angle = (Math.PI * 2 * i / topics.length) + Math.random() * 0.5;
     const speed = (0.0003 + Math.random() * 0.0006) * (Math.random() > 0.5 ? 1 : -1);
     const eccentricity = 0.7 + Math.random() * 0.5;
     const size = 2.5 + Math.random() * 2;
     return {
-      ...topic, orbitRadius, angle, speed, eccentricity, size,
+      ...topic,
+      orbitFactor: Math.random(),
+      orbitRadius: 0,
+      angle,
+      speed,
+      eccentricity,
+      size,
       twinkle: Math.random() * Math.PI * 2,
       twinkleSpeed: 0.02 + Math.random() * 0.03,
       x: 0, y: 0,
     };
+  });
+
+  function positionStar(star) {
+    star.x = cx + Math.cos(star.angle) * star.orbitRadius;
+    star.y = cy + Math.sin(star.angle) * star.orbitRadius * star.eccentricity;
+  }
+
+  function recalculateStarOrbits() {
+    stars.forEach((star) => {
+      star.orbitRadius = calculateOrbitRadius({
+        width: W,
+        height: H,
+        diskOuter,
+        eccentricity: star.eccentricity,
+        size: star.size,
+        orbitFactor: star.orbitFactor,
+      });
+      positionStar(star);
+    });
+  }
+
+  recalculateStarOrbits();
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    recalculateStarOrbits();
+    hoveredStar = null;
+    tooltip.classList.remove('visible');
   });
 
   // Background stars
@@ -141,6 +178,7 @@
   buildCards();
 
   function transitionToCards() {
+    const generation = transitions.begin();
     currentView = 'cards';
     hoveredStar = null;
     tooltip.classList.remove('visible');
@@ -177,8 +215,8 @@
     const cardRects = Array.from(cardEls).map(el => el.getBoundingClientRect());
 
     // Let the dots render at star positions for one frame, then fly to card positions
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
+    transitions.frame(generation, () => {
+      transitions.frame(generation, () => {
         dots.forEach((dot, i) => {
           const rect = cardRects[i];
           if (!rect) return;
@@ -190,7 +228,7 @@
         });
 
         // After flight animation completes, show real cards and remove dots
-        setTimeout(() => {
+        transitions.timer(generation, () => {
           cardsLayer.style.transition = '';
           cardsLayer.style.opacity = '1';
           cardsLayer.style.pointerEvents = 'auto';
@@ -201,6 +239,7 @@
   }
 
   function transitionToStars() {
+    const generation = transitions.begin();
     currentView = 'stars';
 
     // Get current card positions
@@ -230,8 +269,8 @@
     });
 
     // Animate dots from card shapes back to glowing star dots
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
+    transitions.frame(generation, () => {
+      transitions.frame(generation, () => {
         dots.forEach((dot, i) => {
           const star = stars[i];
           dot.classList.remove('to-card');
@@ -242,7 +281,7 @@
         });
 
         // After flight animation, remove dots and resume canvas stars
-        setTimeout(() => {
+        transitions.timer(generation, () => {
           dotsLayer.innerHTML = '';
           drawStars = true;
           cardsLayer.classList.remove('visible');
@@ -428,8 +467,7 @@
         }
         star.twinkle += star.twinkleSpeed;
 
-        star.x = cx + Math.cos(star.angle) * star.orbitRadius;
-        star.y = cy + Math.sin(star.angle) * star.orbitRadius * star.eccentricity;
+        positionStar(star);
 
         const twinkleAlpha = 0.6 + 0.4 * Math.sin(star.twinkle);
         const isHovered = hoveredStar === star;
@@ -464,8 +502,7 @@
         if (!reducedMotion.matches) {
           star.angle += star.speed;
         }
-        star.x = cx + Math.cos(star.angle) * star.orbitRadius;
-        star.y = cy + Math.sin(star.angle) * star.orbitRadius * star.eccentricity;
+        positionStar(star);
       });
     }
 
