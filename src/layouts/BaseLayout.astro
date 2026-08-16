@@ -1,13 +1,20 @@
 ---
 import Navbar from '../components/Navbar.astro';
+import SiteFooter from '../components/SiteFooter.astro';
 import '../styles/global.css';
 
 interface Props {
   title?: string;
+  description?: string;
   fullscreen?: boolean;
 }
 
-const { title = 'Kalyan', fullscreen = false } = Astro.props;
+const {
+  title = 'Kalyan — Software engineer and open-source contributor',
+  description = 'Kalyan builds data systems, contributes to Apache Airflow, and writes technical field notes.',
+  fullscreen = false,
+} = Astro.props;
+const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site) : undefined;
 ---
 
 <!DOCTYPE html>
@@ -16,14 +23,22 @@ const { title = 'Kalyan', fullscreen = false } = Astro.props;
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="generator" content={Astro.generator} />
+  <meta name="description" content={description} />
+  <meta name="theme-color" content="#0c0e14" />
+  {canonical && <link rel="canonical" href={canonical} />}
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:type" content="website" />
+  {canonical && <meta property="og:url" content={canonical.toString()} />}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500&family=IBM+Plex+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <title>{title}</title>
 </head>
 <body class:list={[{ fullscreen }]}>
   {!fullscreen && <Navbar />}
   <slot />
+  {!fullscreen && <SiteFooter />}
 </body>
 </html>
 

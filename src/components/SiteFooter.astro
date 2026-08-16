@@ -1,0 +1,9 @@
+---
+interface Props { note?: string; }
+const { note = 'Built with Astro · Learning in public' } = Astro.props;
+---
+
+<footer class="site-footer">
+  <span>about.foreach.in</span>
+  <span>{note}</span>
+</footer>

@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+
+const dist = fileURLToPath(new URL('../dist/', import.meta.url));
+
+async function page(...parts) {
+  return readFile(join(dist, ...parts, 'index.html'), 'utf8');
+}
+
+test('the About document exposes the Observatory shell and metadata', async () => {
+  const html = await page();
+  assert.match(html, /<meta name="description" content="[^"]+"/);
+  assert.match(html, /Bricolage\+Grotesque/);
+  assert.match(html, /IBM\+Plex\+Sans/);
+  assert.match(html, /class="[^"]*orbit-mark/);
+  assert.match(html, />Someday</);
+  assert.match(html, /GitHub/);
+});
