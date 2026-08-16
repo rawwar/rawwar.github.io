@@ -13,20 +13,20 @@ const topicsJson = JSON.stringify(
 );
 ---
 
-<BaseLayout title="Someday — Kalyan" fullscreen>
+<BaseLayout title="Someday — Kalyan" description="Future topics orbiting Kalyan's learning queue." fullscreen>
   <div class="space-page" id="spacePage">
     <Navbar />
     <canvas id="space"></canvas>
 
     <!-- View toggle -->
-    <div class="view-toggle" id="viewToggle">
-      <button class="toggle-btn active" data-view="stars">
+    <div class="view-toggle" id="viewToggle" aria-label="Choose Someday view">
+      <button class="toggle-btn active" data-view="stars" aria-pressed="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
         </svg>
         Stars
       </button>
-      <button class="toggle-btn" data-view="cards">
+      <button class="toggle-btn" data-view="cards" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
           <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
@@ -291,5 +291,29 @@ const topicsJson = JSON.stringify(
     color: var(--text-dim);
     font-size: 0.72em;
     letter-spacing: 1px;
+  }
+
+  .space-page.reduced-motion .dot,
+  .space-page.reduced-motion .cards-layer,
+  .space-page.reduced-motion .star-tooltip,
+  .space-page.reduced-motion .page-label {
+    transition: none;
+  }
+
+  @media (max-width: 720px) {
+    .view-toggle {
+      top: 84px;
+      right: 18px;
+    }
+
+    .cards-layer {
+      padding: 132px 18px 32px;
+    }
+
+    .page-label {
+      right: 18px;
+      bottom: 24px;
+      left: 18px;
+    }
   }
 </style>
