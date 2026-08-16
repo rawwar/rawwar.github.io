@@ -2,22 +2,28 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ViewToggle from '../../components/ViewToggle.astro';
 import TimelineScroller from '../../components/TimelineScroller.astro';
-import { getCollection } from 'astro:content';
-import { render } from 'astro:content';
+import { getCollection, render } from 'astro:content';
+import { groupByDay } from '../../lib/til';
 
 const allTil = await getCollection('til');
-const sorted = allTil.sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+const days = groupByDay(allTil);
 
-// Get entry dates for the timeline
-const entryDates = sorted.map(e => e.data.date.toISOString().split('T')[0]);
-
-// Pre-render all entries
-const rendered = await Promise.all(
-  sorted.map(async (entry) => {
-    const { Content } = await render(entry);
-    return { entry, Content };
-  })
+// Pre-render every entry's markdown, kept nested under its day.
+const renderedDays = await Promise.all(
+  days.map(async (day) => ({
+    dateKey: day.dateKey,
+    date: day.date,
+    entries: await Promise.all(
+      day.entries.map(async (entry) => {
+        const { Content } = await render(entry);
+        return { entry, Content };
+      })
+    ),
+  }))
 );
+
+// One key per day (deduped by grouping) for the timeline.
+const entryDates = days.map((d) => d.dateKey);
 ---
 
 <BaseLayout title="TIL Scroll — Kalyan">
@@ -28,10 +34,10 @@ const rendered = await Promise.all(
       </div>
       <div class="scroll-controls">
         <div class="scroll-nav">
-          <button class="scroll-nav-btn" id="prevBtn" title="Previous entry">
+          <button class="scroll-nav-btn" id="prevBtn" title="Previous day">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
           </button>
-          <button class="scroll-nav-btn" id="nextBtn" title="Next entry">
+          <button class="scroll-nav-btn" id="nextBtn" title="Next day">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
           </button>
         </div>
@@ -39,24 +45,48 @@ const rendered = await Promise.all(
       </div>
     </div>
 
-    {sorted.length > 0 ? (
-      <div id="articlesContainer">
-        {rendered.map(({ entry, Content }, index) => (
-          <article
-            class="scroll-article"
-            data-date={entry.data.date.toISOString().split('T')[0]}
-            data-index={index}
-            style={index === 0 ? '' : 'display: none;'}
+    {days.length > 0 ? (
+      <div id="daysContainer">
+        {renderedDays.map((day, dayIndex) => (
+          <section
+            class="scroll-day"
+            data-date={day.dateKey}
+            data-day-index={dayIndex}
+            style={dayIndex === 0 ? '' : 'display: none;'}
           >
             <div class="scroll-article-date">
-              {entry.data.date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+              {day.date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
             </div>
-            <div class="scroll-article-title">{entry.data.title}</div>
-            <span class="tag scroll-article-tag">{entry.data.tags[0]}</span>
-            <div class="scroll-article-body">
-              <Content />
-            </div>
-          </article>
+
+            {day.entries.length > 1 && (
+              <div class="day-tabs" role="tablist">
+                {day.entries.map(({ entry }, ei) => (
+                  <button
+                    class:list={['day-tab', { active: ei === 0 }]}
+                    data-entry-index={ei}
+                    title={entry.data.title}
+                    type="button"
+                  >
+                    {entry.data.title}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {day.entries.map(({ entry, Content }, ei) => (
+              <div
+                class="day-entry"
+                data-entry-index={ei}
+                style={ei === 0 ? '' : 'display: none;'}
+              >
+                <div class="scroll-article-title">{entry.data.title}</div>
+                <span class="tag scroll-article-tag">{entry.data.tags[0]}</span>
+                <div class="scroll-article-body">
+                  <Content />
+                </div>
+              </div>
+            ))}
+          </section>
         ))}
       </div>
     ) : (
@@ -131,9 +161,43 @@ const rendered = await Promise.all(
     height: 16px;
   }
 
-  .scroll-article {
+  .scroll-day {
     width: 100%;
     max-width: 720px;
+  }
+
+  /* Pill row shown only when a day has more than one entry. */
+  .day-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+
+  .day-tab {
+    border: 1px solid var(--border);
+    background: var(--card-surface);
+    color: var(--text-body);
+    border-radius: var(--radius-pill);
+    padding: 5px 14px;
+    font-family: var(--font);
+    font-size: 0.72em;
+    cursor: pointer;
+    transition: all 0.2s;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .day-tab:hover {
+    border-color: var(--purple);
+    color: var(--purple);
+  }
+
+  .day-tab.active {
+    background: var(--purple-bg);
+    border-color: var(--purple);
+    color: var(--purple);
   }
 
   .scroll-article-date {
@@ -141,7 +205,7 @@ const rendered = await Promise.all(
     font-size: 0.75em;
     text-transform: uppercase;
     letter-spacing: 2px;
-    margin-bottom: 8px;
+    margin-bottom: 16px;
   }
 
   .scroll-article-title {
@@ -177,6 +241,10 @@ const rendered = await Promise.all(
     .scroll-view-content {
       padding: 24px 16px 100px;
     }
+
+    .day-tab {
+      max-width: 180px;
+    }
   }
 </style>
 
@@ -188,28 +256,55 @@ const rendered = await Promise.all(
     bar.dataset.entries = dataEl.dataset.entries || '';
   }
 
-  // Handle timeline date selection
-  const articles = document.querySelectorAll<HTMLElement>('.scroll-article');
-  let currentIndex = 0;
+  // A "day" is the navigation unit; within a day, tabs swap entries.
+  const dayEls = Array.from(document.querySelectorAll<HTMLElement>('.scroll-day'));
+  let currentDay = 0;
 
-  function showArticle(index: number) {
-    if (index < 0 || index >= articles.length) return;
-    articles.forEach(a => a.style.display = 'none');
-    articles[index].style.display = '';
-    currentIndex = index;
+  // Make the first entry of a day the visible/active one.
+  function resetDayToFirst(dayEl: HTMLElement) {
+    dayEl.querySelectorAll<HTMLElement>('.day-entry').forEach((el) => {
+      el.style.display = el.dataset.entryIndex === '0' ? '' : 'none';
+    });
+    dayEl.querySelectorAll<HTMLElement>('.day-tab').forEach((el) => {
+      el.classList.toggle('active', el.dataset.entryIndex === '0');
+    });
   }
 
+  function showDay(index: number) {
+    if (index < 0 || index >= dayEls.length) return;
+    dayEls.forEach((d) => (d.style.display = 'none'));
+    dayEls[index].style.display = '';
+    resetDayToFirst(dayEls[index]); // always land on the first entry
+    currentDay = index;
+  }
+
+  // Tab clicks swap which entry is shown within a day.
+  dayEls.forEach((dayEl) => {
+    dayEl.querySelectorAll<HTMLElement>('.day-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const idx = tab.dataset.entryIndex;
+        dayEl.querySelectorAll<HTMLElement>('.day-entry').forEach((en) => {
+          en.style.display = en.dataset.entryIndex === idx ? '' : 'none';
+        });
+        dayEl.querySelectorAll<HTMLElement>('.day-tab').forEach((t) => {
+          t.classList.toggle('active', t === tab);
+        });
+      });
+    });
+  });
+
+  // Timeline date selection -> jump to that day
   window.addEventListener('timeline-select', ((e: CustomEvent) => {
     const date = e.detail.date;
-    const match = Array.from(articles).findIndex(a => a.dataset.date === date);
-    if (match >= 0) showArticle(match);
+    const match = dayEls.findIndex((d) => d.dataset.date === date);
+    if (match >= 0) showDay(match);
   }) as EventListener);
 
-  // Prev/next buttons
+  // Prev/next move between days (older = higher index since sorted desc)
   document.getElementById('prevBtn')?.addEventListener('click', () => {
-    showArticle(currentIndex + 1); // older = higher index since sorted desc
+    showDay(currentDay + 1);
   });
   document.getElementById('nextBtn')?.addEventListener('click', () => {
-    showArticle(currentIndex - 1); // newer = lower index
+    showDay(currentDay - 1);
   });
 </script>

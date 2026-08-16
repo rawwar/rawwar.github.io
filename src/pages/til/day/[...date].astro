@@ -1,0 +1,134 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { getCollection, render } from 'astro:content';
+import { groupByDay } from '../../../lib/til';
+
+export async function getStaticPaths() {
+  const allTil = await getCollection('til');
+  const days = groupByDay(allTil);
+  return days.map((day) => ({
+    params: { date: day.dateKey.replaceAll('-', '/') }, // e.g. '2026/06/13'
+    props: { day },
+  }));
+}
+
+const { day } = Astro.props;
+
+// render() yields a component, which is NOT serializable through getStaticPaths
+// props — so resolve each entry's markdown here in the page body.
+const rendered = await Promise.all(
+  day.entries.map(async (entry) => {
+    const { Content } = await render(entry);
+    return { entry, Content };
+  })
+);
+
+const formattedDate = day.date.toLocaleDateString('en-US', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+});
+---
+
+<BaseLayout title={`TIL — ${formattedDate}`}>
+  <div class="article-page">
+    <div class="article-content">
+      <a href="/til/" class="back-link">&larr; All TILs</a>
+      <div class="article-date">{formattedDate}</div>
+      {rendered.map(({ entry, Content }) => (
+        <article class="day-entry-block">
+          <h2 class="day-entry-title">
+            <a href={`/til/${entry.id}/`}>{entry.data.title}</a>
+          </h2>
+          <div class="article-tags">
+            {entry.data.tags.map(tag => <span class="tag">{tag}</span>)}
+          </div>
+          <div class="article-body">
+            <Content />
+          </div>
+        </article>
+      ))}
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .article-page {
+    display: flex;
+    justify-content: center;
+    padding: 40px 48px;
+    min-height: calc(100vh - 53px);
+  }
+
+  .article-content {
+    max-width: 720px;
+    width: 100%;
+  }
+
+  .back-link {
+    color: var(--text-dim);
+    font-size: 0.8em;
+    display: inline-block;
+    margin-bottom: 24px;
+    transition: color 0.2s;
+  }
+
+  .back-link:hover {
+    color: var(--purple);
+  }
+
+  .article-date {
+    color: var(--purple);
+    font-size: 0.75em;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 32px;
+  }
+
+  .day-entry-block {
+    border-top: 1px solid var(--border-subtle);
+    padding-top: 32px;
+    margin-top: 32px;
+  }
+
+  .day-entry-block:first-of-type {
+    border-top: none;
+    padding-top: 0;
+    margin-top: 0;
+  }
+
+  .day-entry-title {
+    margin-bottom: 12px;
+  }
+
+  .day-entry-title a {
+    transition: color 0.2s;
+  }
+
+  .day-entry-title a:hover {
+    color: var(--purple);
+  }
+
+  .article-tags {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+  }
+
+  .article-body {
+    color: var(--text-body);
+    font-size: 0.88em;
+    line-height: 1.9;
+  }
+
+  .article-body :global(p) {
+    margin-bottom: 16px;
+  }
+
+  @media (max-width: 768px) {
+    .article-page {
+      padding: 24px 16px;
+    }
+  }
+</style>
