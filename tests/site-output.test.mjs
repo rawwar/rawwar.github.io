@@ -30,3 +30,14 @@ test('About renders the learning loop, work rows, dialogs, and real recent notes
   assert.match(html, /The vDSO/);
   assert.doesNotMatch(html, /No TIL entries yet/);
 });
+
+test('TIL index renders published chronological rows and topic filters', async () => {
+  const html = await page('til');
+  assert.match(html, /Observation log · 02 published notes/i);
+  assert.match(html, /data-til-filter="systems"/);
+  assert.match(html, /data-til-day="2026-06-13"/);
+  assert.match(html, /glibc Internals/);
+  assert.match(html, /The vDSO/);
+  assert.doesNotMatch(html, /contributing-to-pytorch/i);
+  assert.doesNotMatch(html, /class="[^"]*til-card/);
+});

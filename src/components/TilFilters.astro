@@ -1,0 +1,79 @@
+---
+interface Filter {
+  tag: string;
+  count: number;
+}
+
+interface Props {
+  filters: Filter[];
+  total: number;
+}
+
+const { filters, total } = Astro.props;
+---
+
+<div class="til-filters" aria-label="Filter notes by topic">
+  <button type="button" data-til-filter="all" aria-pressed="true">All · {total}</button>
+  {filters.map(({ tag, count }) => (
+    <button type="button" data-til-filter={tag} aria-pressed="false">{tag} · {count}</button>
+  ))}
+</div>
+
+<script>
+  const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-til-filter]'));
+  const entries = Array.from(document.querySelectorAll<HTMLElement>('[data-til-entry]'));
+  const days = Array.from(document.querySelectorAll<HTMLElement>('[data-til-day]'));
+  const visibleCount = document.querySelector<HTMLElement>('[data-visible-note-count]');
+
+  function applyFilter(tag: string, updateUrl = true) {
+    let count = 0;
+    entries.forEach((entry) => {
+      const matches = tag === 'all' || (entry.dataset.tags || '').split('|').includes(tag);
+      entry.hidden = !matches;
+      if (matches) count += 1;
+    });
+    days.forEach((day) => {
+      day.hidden = !day.querySelector('[data-til-entry]:not([hidden])');
+    });
+    buttons.forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.tilFilter === tag));
+    });
+    if (visibleCount) {
+      visibleCount.textContent = `Observation log · ${String(count).padStart(2, '0')} published notes`;
+    }
+    if (updateUrl) {
+      const url = new URL(window.location.href);
+      tag === 'all' ? url.searchParams.delete('tag') : url.searchParams.set('tag', tag);
+      history.replaceState({}, '', url);
+    }
+  }
+
+  buttons.forEach((button) => {
+    button.addEventListener('click', () => applyFilter(button.dataset.tilFilter || 'all'));
+  });
+  const initial = new URL(window.location.href).searchParams.get('tag') || 'all';
+  applyFilter(buttons.some((button) => button.dataset.tilFilter === initial) ? initial : 'all', false);
+  window.addEventListener('popstate', () => {
+    const tag = new URL(window.location.href).searchParams.get('tag') || 'all';
+    applyFilter(buttons.some((button) => button.dataset.tilFilter === tag) ? tag : 'all', false);
+  });
+</script>
+
+<style>
+  .til-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  button {
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--fog);
+    cursor: pointer;
+    font: 400 .68rem var(--mono-font);
+    letter-spacing: .03em;
+    padding: 7px 11px;
+    transition: border-color .18s ease, color .18s ease, background-color .18s ease;
+  }
+
+  button:is(:hover, :focus-visible) { border-color: var(--orbit-violet); color: var(--starlight); }
+  button[aria-pressed='true'] { background: rgba(185, 164, 255, .12); border-color: var(--orbit-violet); color: var(--orbit-violet); }
+</style>
