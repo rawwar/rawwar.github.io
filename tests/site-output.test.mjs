@@ -19,3 +19,14 @@ test('the About document exposes the Observatory shell and metadata', async () =
   assert.match(html, />Someday</);
   assert.match(html, /GitHub/);
 });
+
+test('About renders the learning loop, work rows, dialogs, and real recent notes', async () => {
+  const html = await page();
+  assert.match(html, /data-learning-loop/);
+  assert.match(html, /01 in orbit/);
+  assert.match(html, /02 published/);
+  assert.match(html, /<dialog[^>]+id="work-data-engineering"/);
+  assert.match(html, /glibc Internals/);
+  assert.match(html, /The vDSO/);
+  assert.doesNotMatch(html, /No TIL entries yet/);
+});

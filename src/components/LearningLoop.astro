@@ -1,0 +1,144 @@
+---
+interface Props {
+  orbitingCount: number;
+  publishedCount: number;
+}
+
+const { orbitingCount, publishedCount } = Astro.props;
+const orbitLabel = String(orbitingCount).padStart(2, '0');
+const publishedLabel = String(publishedCount).padStart(2, '0');
+---
+
+<aside
+  class="learning-loop"
+  data-learning-loop
+  aria-label={`${orbitingCount} topics in orbit and ${publishedCount} published notes`}
+>
+  <div class="learning-loop__orbit" aria-hidden="true"></div>
+  <div class="learning-loop__core" aria-hidden="true"></div>
+  <span class="learning-loop__node learning-loop__node--future" aria-hidden="true"></span>
+  <span class="learning-loop__node learning-loop__node--learned" aria-hidden="true"></span>
+  <span class="learning-loop__label learning-loop__label--future">Someday</span>
+  <span class="learning-loop__label learning-loop__label--process">investigate</span>
+  <span class="learning-loop__label learning-loop__label--learned">TIL</span>
+  <span class="learning-loop__count">{orbitLabel} in orbit · {publishedLabel} published</span>
+</aside>
+
+<style>
+  .learning-loop {
+    aspect-ratio: 1.18;
+    margin-inline: auto;
+    max-width: 480px;
+    min-height: 330px;
+    overflow: hidden;
+    position: relative;
+    width: 100%;
+  }
+
+  .learning-loop__orbit,
+  .learning-loop__orbit::before,
+  .learning-loop__orbit::after {
+    border: 1px solid rgba(157, 166, 184, .2);
+    border-radius: 50%;
+    content: '';
+    left: 50%;
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .learning-loop__orbit {
+    height: 72%;
+    width: 72%;
+  }
+
+  .learning-loop__orbit::before {
+    height: 71%;
+    width: 71%;
+  }
+
+  .learning-loop__orbit::after {
+    border-color: rgba(255, 180, 84, .35);
+    height: 42%;
+    width: 42%;
+  }
+
+  .learning-loop__core {
+    background: var(--void);
+    border: 1px solid var(--solar-amber);
+    border-radius: 50%;
+    box-shadow: 0 0 0 7px rgba(255, 180, 84, .05), inset 0 0 26px rgba(0, 0, 0, .9);
+    height: 18%;
+    left: 50%;
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 18%;
+  }
+
+  .learning-loop__node {
+    background: var(--orbit-violet);
+    border: 3px solid var(--void);
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--orbit-violet);
+    height: 11px;
+    position: absolute;
+    width: 11px;
+  }
+
+  .learning-loop__node--future {
+    left: 18%;
+    top: 31%;
+  }
+
+  .learning-loop__node--learned {
+    bottom: 24%;
+    right: 20%;
+  }
+
+  .learning-loop__label,
+  .learning-loop__count {
+    font-family: var(--mono-font);
+    position: absolute;
+  }
+
+  .learning-loop__label {
+    color: var(--fog);
+    font-size: .68rem;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+
+  .learning-loop__label--future {
+    left: 7%;
+    top: 20%;
+  }
+
+  .learning-loop__label--process {
+    color: var(--solar-amber);
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, calc(-50% + 49px));
+  }
+
+  .learning-loop__label--learned {
+    bottom: 14%;
+    right: 10%;
+  }
+
+  .learning-loop__count {
+    bottom: 0;
+    color: var(--dim);
+    font-size: .68rem;
+    left: 50%;
+    letter-spacing: .04em;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+
+  @media (max-width: 520px) {
+    .learning-loop {
+      min-height: 280px;
+    }
+  }
+</style>

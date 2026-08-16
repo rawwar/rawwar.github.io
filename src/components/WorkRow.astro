@@ -1,0 +1,186 @@
+---
+interface Props {
+  id: string;
+  title: string;
+  summary: string;
+  highlights: string[];
+  tech: string[];
+}
+
+const { id, title, summary, highlights, tech } = Astro.props;
+const dialogId = `work-${id}`;
+---
+
+<article class="work-row">
+  <h3>{title}</h3>
+  <p>{summary}</p>
+  <button
+    type="button"
+    class="work-row__open"
+    data-dialog-open={dialogId}
+    aria-haspopup="dialog"
+    aria-label={`View ${title} details`}
+  >↗</button>
+</article>
+
+<dialog class="work-dialog" id={dialogId} aria-labelledby={`${dialogId}-title`}>
+  <form method="dialog">
+    <button class="work-dialog__close" aria-label="Close details">×</button>
+  </form>
+  <h2 id={`${dialogId}-title`}>{title}</h2>
+  <ul>
+    {highlights.map((highlight) => <li>{highlight}</li>)}
+  </ul>
+  <div class="work-dialog__tech">
+    {tech.map((item) => <span>{item}</span>)}
+  </div>
+</dialog>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-dialog-open]').forEach((button) => {
+    const dialog = document.getElementById(button.dataset.dialogOpen || '') as HTMLDialogElement | null;
+    if (!dialog) return;
+
+    button.addEventListener('click', () => dialog.showModal());
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener('close', () => button.focus());
+  });
+</script>
+
+<style>
+  .work-row {
+    align-items: center;
+    border-top: 1px solid var(--line);
+    display: grid;
+    gap: 24px;
+    grid-template-columns: minmax(190px, .7fr) minmax(0, 1.5fr) auto;
+    padding: 24px 0;
+  }
+
+  .work-row h3,
+  .work-row p {
+    margin: 0;
+  }
+
+  .work-row h3 {
+    font-size: clamp(1rem, 1.7vw, 1.28rem);
+  }
+
+  .work-row p {
+    color: var(--fog);
+    font-size: .96rem;
+    line-height: 1.55;
+  }
+
+  .work-row__open,
+  .work-dialog__close {
+    align-items: center;
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--fog);
+    cursor: pointer;
+    display: inline-flex;
+    justify-content: center;
+    transition: border-color .18s ease, color .18s ease, background-color .18s ease;
+  }
+
+  .work-row__open {
+    border-radius: 50%;
+    height: 38px;
+    width: 38px;
+  }
+
+  .work-row__open:is(:hover, :focus-visible),
+  .work-dialog__close:is(:hover, :focus-visible) {
+    border-color: var(--solar-amber);
+    color: var(--solar-amber);
+  }
+
+  .work-dialog {
+    background: var(--night);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    color: var(--fog);
+    max-height: min(78vh, 680px);
+    max-width: 620px;
+    padding: 34px clamp(24px, 5vw, 48px) 40px;
+    width: min(calc(100% - 36px), 620px);
+  }
+
+  .work-dialog::backdrop {
+    background: rgba(5, 6, 10, .78);
+    backdrop-filter: blur(3px);
+  }
+
+  .work-dialog form {
+    margin: 0;
+  }
+
+  .work-dialog__close {
+    border-radius: 50%;
+    font-size: 1.25rem;
+    height: 34px;
+    line-height: 1;
+    position: absolute;
+    right: 18px;
+    top: 18px;
+    width: 34px;
+  }
+
+  .work-dialog h2 {
+    font-size: clamp(1.5rem, 4vw, 2rem);
+    margin: 0 48px 24px 0;
+  }
+
+  .work-dialog ul {
+    list-style: none;
+    margin: 0 0 28px;
+    padding: 0;
+  }
+
+  .work-dialog li {
+    border-top: 1px solid var(--line);
+    line-height: 1.6;
+    padding: 13px 0 13px 18px;
+    position: relative;
+  }
+
+  .work-dialog li::before {
+    color: var(--orbit-violet);
+    content: '·';
+    left: 2px;
+    position: absolute;
+  }
+
+  .work-dialog__tech {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+  }
+
+  .work-dialog__tech span {
+    color: var(--solar-amber);
+    font: 400 .68rem var(--mono-font);
+    letter-spacing: .04em;
+  }
+
+  @media (max-width: 640px) {
+    .work-row {
+      gap: 8px 16px;
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding: 20px 0;
+    }
+
+    .work-row p {
+      font-size: .9rem;
+      grid-column: 1;
+    }
+
+    .work-row__open {
+      grid-column: 2;
+      grid-row: 1 / 3;
+    }
+  }
+</style>
