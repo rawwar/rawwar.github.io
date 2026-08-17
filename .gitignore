@@ -12,3 +12,6 @@ node_modules/
 
 # Brainstorm mockups
 .superpowers/
+
+# Isolated implementation worktrees
+.worktrees/

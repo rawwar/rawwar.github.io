@@ -1,0 +1,129 @@
+---
+import type { TilEntry } from '../lib/til';
+import { formatCompactUtcDate } from '../lib/date';
+
+interface Props {
+  entry: TilEntry;
+  variant?: 'compact' | 'index';
+}
+
+const { entry, variant = 'index' } = Astro.props;
+const href = `/til/${entry.id}/`;
+const date = formatCompactUtcDate(entry.data.date);
+---
+
+<a
+  class:list={['til-entry-row', `til-entry-row--${variant}`]}
+  href={href}
+  data-til-entry
+  data-tags={entry.data.tags.join('|')}
+>
+  {variant === 'compact' && <time datetime={entry.data.date.toISOString()}>{date}</time>}
+  <div>
+    {variant === 'index' && <span class="til-entry-row__tags">{entry.data.tags.join(' · ')}</span>}
+    <h3>{entry.data.title}</h3>
+    <p>{entry.data.description}</p>
+  </div>
+  <span class="til-entry-row__arrow" aria-hidden="true">↗</span>
+</a>
+
+<style>
+  .til-entry-row {
+    border-top: 1px solid var(--line);
+    display: grid;
+    position: relative;
+    transition: border-color .18s ease;
+  }
+
+  .til-entry-row h3,
+  .til-entry-row p {
+    margin: 0;
+  }
+
+  .til-entry-row h3 {
+    color: var(--starlight);
+    font-size: clamp(1.05rem, 2vw, 1.35rem);
+    transition: color .18s ease;
+  }
+
+  .til-entry-row p {
+    color: var(--fog);
+    font-size: .92rem;
+    line-height: 1.55;
+    margin-top: 7px;
+    max-width: 760px;
+  }
+
+  .til-entry-row time,
+  .til-entry-row__tags {
+    color: var(--orbit-violet);
+    font: 400 .68rem var(--mono-font);
+    letter-spacing: .05em;
+  }
+
+  .til-entry-row__arrow {
+    color: var(--dim);
+    font-size: 1rem;
+    transition: color .18s ease;
+  }
+
+  .til-entry-row:is(:hover, :focus-visible) {
+    border-color: var(--orbit-violet);
+  }
+
+  .til-entry-row:is(:hover, :focus-visible) h3,
+  .til-entry-row:is(:hover, :focus-visible) .til-entry-row__arrow {
+    color: var(--solar-amber);
+  }
+
+  .til-entry-row--compact {
+    align-items: start;
+    gap: 22px;
+    grid-template-columns: 122px minmax(0, 1fr) auto;
+    padding: 24px 0;
+  }
+
+  .til-entry-row--compact time {
+    padding-top: 4px;
+    white-space: nowrap;
+  }
+
+  .til-entry-row--compact .til-entry-row__arrow,
+  .til-entry-row--index .til-entry-row__arrow {
+    padding-top: 3px;
+  }
+
+  .til-entry-row--index {
+    gap: 18px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 30px 0;
+  }
+
+  .til-entry-row__tags {
+    display: block;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+  }
+
+  @media (max-width: 640px) {
+    .til-entry-row--compact {
+      gap: 8px 14px;
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding: 20px 0;
+    }
+
+    .til-entry-row--compact time {
+      grid-column: 1 / -1;
+      padding: 0;
+    }
+
+    .til-entry-row--compact .til-entry-row__arrow {
+      grid-column: 2;
+      grid-row: 2;
+    }
+
+    .til-entry-row p {
+      font-size: .88rem;
+    }
+  }
+</style>

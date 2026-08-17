@@ -1,5 +1,10 @@
 // Black Hole Canvas — Gargantua-inspired with orbiting topic stars
 // Supports Stars ↔ Cards view toggle with animated transition
+import {
+  calculateOrbitRadius,
+  createLatestTransitionScheduler,
+} from './someday-state.js';
+
 (function () {
   const canvas = document.getElementById('space');
   if (!canvas) return;
@@ -14,42 +19,86 @@
   const pageLabel = document.getElementById('pageLabel');
 
   let W, H, cx, cy;
+  let bhRadius = 52;
+  let diskInner = 60;
+  let diskOuter = 180;
   let currentView = 'stars'; // 'stars' | 'cards'
   let drawStars = true; // whether to render topic stars on canvas
 
-  function resize() {
+  function resizeCanvas() {
     W = canvas.width = window.innerWidth;
     H = canvas.height = window.innerHeight;
     cx = W / 2;
     cy = H / 2;
+    bhRadius = Math.max(38, Math.min(58, Math.min(W, H) * 0.065));
+    diskInner = bhRadius + 8;
+    diskOuter = Math.max(130, Math.min(190, Math.min(W, H) * 0.22));
   }
-  resize();
-  window.addEventListener('resize', resize);
+  resizeCanvas();
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const transitionMs = () => reducedMotion.matches ? 0 : 1300;
+  const transitions = createLatestTransitionScheduler();
+
+  function syncMotionPreference() {
+    document.getElementById('spacePage')?.classList.toggle('reduced-motion', reducedMotion.matches);
+  }
+
+  syncMotionPreference();
+  reducedMotion.addEventListener('change', syncMotionPreference);
 
   // Load topics
   const topics = window.__TOPICS__ && window.__TOPICS__.length > 0
     ? window.__TOPICS__
     : [{ title: 'Add topics', description: 'Create .md files in src/content/want-to-learn/', tag: 'setup' }];
 
-  // Black hole parameters
-  const BH_RADIUS = 52;
-  const DISK_INNER = 60;
-  const DISK_OUTER = 180;
   const t0 = Date.now();
 
   // Create orbiting stars
   const stars = topics.map((topic, i) => {
-    const orbitRadius = 120 + Math.random() * (Math.min(W, H) * 0.32);
     const angle = (Math.PI * 2 * i / topics.length) + Math.random() * 0.5;
     const speed = (0.0003 + Math.random() * 0.0006) * (Math.random() > 0.5 ? 1 : -1);
     const eccentricity = 0.7 + Math.random() * 0.5;
     const size = 2.5 + Math.random() * 2;
     return {
-      ...topic, orbitRadius, angle, speed, eccentricity, size,
+      ...topic,
+      orbitFactor: Math.random(),
+      orbitRadius: 0,
+      angle,
+      speed,
+      eccentricity,
+      size,
       twinkle: Math.random() * Math.PI * 2,
       twinkleSpeed: 0.02 + Math.random() * 0.03,
       x: 0, y: 0,
     };
+  });
+
+  function positionStar(star) {
+    star.x = cx + Math.cos(star.angle) * star.orbitRadius;
+    star.y = cy + Math.sin(star.angle) * star.orbitRadius * star.eccentricity;
+  }
+
+  function recalculateStarOrbits() {
+    stars.forEach((star) => {
+      star.orbitRadius = calculateOrbitRadius({
+        width: W,
+        height: H,
+        diskOuter,
+        eccentricity: star.eccentricity,
+        size: star.size,
+        orbitFactor: star.orbitFactor,
+      });
+      positionStar(star);
+    });
+  }
+
+  recalculateStarOrbits();
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    recalculateStarOrbits();
+    hoveredStar = null;
+    tooltip.classList.remove('visible');
   });
 
   // Background stars
@@ -107,22 +156,29 @@
   // ═══════════════════════════════════════
 
   // Build card DOM elements once
+  function textElement(className, value) {
+    const element = document.createElement('div');
+    element.className = className;
+    element.textContent = value;
+    return element;
+  }
+
   function buildCards() {
-    cardsGrid.innerHTML = '';
+    cardsGrid.replaceChildren();
     topics.forEach((topic) => {
-      const card = document.createElement('div');
+      const card = document.createElement('article');
       card.className = 'someday-card';
-      card.innerHTML = `
-        <span class="sc-tag">${topic.tag}</span>
-        <div class="sc-title">${topic.title}</div>
-        <div class="sc-desc">${topic.description}</div>
-      `;
+      const tag = document.createElement('span');
+      tag.className = 'sc-tag';
+      tag.textContent = topic.tag;
+      card.append(tag, textElement('sc-title', topic.title), textElement('sc-desc', topic.description));
       cardsGrid.appendChild(card);
     });
   }
   buildCards();
 
   function transitionToCards() {
+    const generation = transitions.begin();
     currentView = 'cards';
     hoveredStar = null;
     tooltip.classList.remove('visible');
@@ -159,8 +215,8 @@
     const cardRects = Array.from(cardEls).map(el => el.getBoundingClientRect());
 
     // Let the dots render at star positions for one frame, then fly to card positions
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
+    transitions.frame(generation, () => {
+      transitions.frame(generation, () => {
         dots.forEach((dot, i) => {
           const rect = cardRects[i];
           if (!rect) return;
@@ -172,17 +228,18 @@
         });
 
         // After flight animation completes, show real cards and remove dots
-        setTimeout(() => {
+        transitions.timer(generation, () => {
           cardsLayer.style.transition = '';
           cardsLayer.style.opacity = '1';
           cardsLayer.style.pointerEvents = 'auto';
           dotsLayer.innerHTML = '';
-        }, 1300);
+        }, transitionMs());
       });
     });
   }
 
   function transitionToStars() {
+    const generation = transitions.begin();
     currentView = 'stars';
 
     // Get current card positions
@@ -212,8 +269,8 @@
     });
 
     // Animate dots from card shapes back to glowing star dots
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
+    transitions.frame(generation, () => {
+      transitions.frame(generation, () => {
         dots.forEach((dot, i) => {
           const star = stars[i];
           dot.classList.remove('to-card');
@@ -224,12 +281,12 @@
         });
 
         // After flight animation, remove dots and resume canvas stars
-        setTimeout(() => {
+        transitions.timer(generation, () => {
           dotsLayer.innerHTML = '';
           drawStars = true;
           cardsLayer.classList.remove('visible');
           pageLabel.classList.remove('hidden');
-        }, 1300);
+        }, transitionMs());
       });
     });
   }
@@ -240,8 +297,11 @@
       const view = btn.dataset.view;
       if (view === currentView) return;
 
-      document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
+      document.querySelectorAll('.toggle-btn').forEach(b => {
+        const isActive = b === btn;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-pressed', String(isActive));
+      });
 
       if (view === 'cards') transitionToCards();
       else transitionToStars();
@@ -258,10 +318,10 @@
     ctx.scale(1, scaleY);
 
     const layers = [
-      { rMin: DISK_INNER, rMax: DISK_INNER + 30, color: [255, 240, 200], baseAlpha: 0.18, width: 28 },
-      { rMin: DISK_INNER + 10, rMax: DISK_INNER + 55, color: [255, 200, 100], baseAlpha: 0.12, width: 40 },
-      { rMin: DISK_INNER + 30, rMax: DISK_INNER + 85, color: [255, 160, 50], baseAlpha: 0.08, width: 50 },
-      { rMin: DISK_INNER + 60, rMax: DISK_OUTER, color: [200, 100, 30], baseAlpha: 0.04, width: 35 },
+      { rMin: diskInner, rMax: diskInner + 30, color: [255, 240, 200], baseAlpha: 0.18, width: 28 },
+      { rMin: diskInner + 10, rMax: diskInner + 55, color: [255, 200, 100], baseAlpha: 0.12, width: 40 },
+      { rMin: diskInner + 30, rMax: diskInner + 85, color: [255, 160, 50], baseAlpha: 0.08, width: 50 },
+      { rMin: diskInner + 60, rMax: diskOuter, color: [200, 100, 30], baseAlpha: 0.04, width: 35 },
     ];
 
     layers.forEach((layer, li) => {
@@ -290,7 +350,7 @@
       const brightness = 0.5 + 0.5 * Math.sin(a1 * 3 + t * 0.8);
       const alpha = 0.3 * brightness * alphaMultiplier;
       ctx.beginPath();
-      ctx.arc(0, 0, DISK_INNER + 2, a1, a2);
+      ctx.arc(0, 0, diskInner + 2, a1, a2);
       ctx.strokeStyle = `rgba(255, 250, 230, ${alpha})`;
       ctx.lineWidth = 4;
       ctx.stroke();
@@ -302,20 +362,20 @@
   function drawBlackHole() {
     const t = (Date.now() - t0) * 0.001;
 
-    const ambGrad = ctx.createRadialGradient(cx, cy, BH_RADIUS, cx, cy, DISK_OUTER * 1.6);
+    const ambGrad = ctx.createRadialGradient(cx, cy, bhRadius, cx, cy, diskOuter * 1.6);
     ambGrad.addColorStop(0, 'rgba(255, 179, 45, 0)');
     ambGrad.addColorStop(0.2, 'rgba(255, 160, 40, 0.03)');
     ambGrad.addColorStop(0.5, 'rgba(255, 120, 20, 0.02)');
     ambGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = ambGrad;
-    ctx.fillRect(cx - DISK_OUTER * 2, cy - DISK_OUTER * 2, DISK_OUTER * 4, DISK_OUTER * 4);
+    ctx.fillRect(cx - diskOuter * 2, cy - diskOuter * 2, diskOuter * 4, diskOuter * 4);
 
     drawAccretionDisk(0.28, Math.PI, Math.PI * 2, t, 0.6);
 
     ctx.save();
     ctx.translate(cx, cy);
     for (let i = 0; i < 6; i++) {
-      const r = BH_RADIUS + 6 + i * 4;
+      const r = bhRadius + 6 + i * 4;
       const alpha = (0.12 - i * 0.018) * (0.85 + 0.15 * Math.sin(t * 1.5 + i));
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
@@ -326,24 +386,24 @@
       ctx.stroke();
     }
     ctx.beginPath();
-    ctx.arc(0, 0, BH_RADIUS + 3, 0, Math.PI * 2);
+    ctx.arc(0, 0, bhRadius + 3, 0, Math.PI * 2);
     ctx.strokeStyle = `rgba(255, 240, 210, ${0.35 + 0.1 * Math.sin(t * 2)})`;
     ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(0, 0, BH_RADIUS + 1.5, 0, Math.PI * 2);
+    ctx.arc(0, 0, bhRadius + 1.5, 0, Math.PI * 2);
     ctx.strokeStyle = `rgba(255, 255, 240, ${0.2 + 0.08 * Math.sin(t * 3)})`;
     ctx.lineWidth = 0.8;
     ctx.stroke();
     ctx.restore();
 
-    const bhGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, BH_RADIUS + 2);
+    const bhGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, bhRadius + 2);
     bhGrad.addColorStop(0, '#000000');
     bhGrad.addColorStop(0.88, '#000000');
     bhGrad.addColorStop(0.96, 'rgba(0, 0, 0, 0.97)');
     bhGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.beginPath();
-    ctx.arc(cx, cy, BH_RADIUS + 2, 0, Math.PI * 2);
+    ctx.arc(cx, cy, bhRadius + 2, 0, Math.PI * 2);
     ctx.fillStyle = bhGrad;
     ctx.fill();
 
@@ -352,7 +412,7 @@
     ctx.save();
     ctx.translate(cx, cy);
     for (let i = 0; i < 4; i++) {
-      const r = BH_RADIUS + 2 + i * 2.5;
+      const r = bhRadius + 2 + i * 2.5;
       const alpha = (0.3 - i * 0.06) * (0.8 + 0.2 * Math.sin(t * 1.8 + i * 0.5));
       ctx.beginPath();
       ctx.arc(0, 0, r, -Math.PI * 0.85, -Math.PI * 0.15);
@@ -367,7 +427,7 @@
       ctx.stroke();
     }
     for (let i = 0; i < 3; i++) {
-      const r = BH_RADIUS + 2 + i * 2.5;
+      const r = bhRadius + 2 + i * 2.5;
       const alpha = (0.12 - i * 0.03) * (0.8 + 0.2 * Math.sin(t * 1.8 + i * 0.5));
       ctx.beginPath();
       ctx.arc(0, 0, r, Math.PI * 0.15, Math.PI * 0.85);
@@ -402,13 +462,12 @@
     // Topic stars — only when in stars view
     if (drawStars) {
       stars.forEach(star => {
-        if (!hoveredStar) {
+        if (!hoveredStar && !reducedMotion.matches) {
           star.angle += star.speed;
         }
         star.twinkle += star.twinkleSpeed;
 
-        star.x = cx + Math.cos(star.angle) * star.orbitRadius;
-        star.y = cy + Math.sin(star.angle) * star.orbitRadius * star.eccentricity;
+        positionStar(star);
 
         const twinkleAlpha = 0.6 + 0.4 * Math.sin(star.twinkle);
         const isHovered = hoveredStar === star;
@@ -440,9 +499,10 @@
     } else {
       // Still update positions even when not drawing (for transition back)
       stars.forEach(star => {
-        star.angle += star.speed;
-        star.x = cx + Math.cos(star.angle) * star.orbitRadius;
-        star.y = cy + Math.sin(star.angle) * star.orbitRadius * star.eccentricity;
+        if (!reducedMotion.matches) {
+          star.angle += star.speed;
+        }
+        positionStar(star);
       });
     }
 

@@ -1,0 +1,150 @@
+<div class="article-prose">
+  <slot />
+</div>
+
+<style>
+  .article-prose {
+    color: var(--fog);
+    font-family: var(--body-font);
+    font-size: 1rem;
+    line-height: 1.8;
+    max-width: 70ch;
+  }
+
+  .article-prose :global(p) {
+    margin: 0 0 1.25rem;
+  }
+
+  .article-prose :global(h2),
+  .article-prose :global(h3),
+  .article-prose :global(h4) {
+    color: var(--starlight);
+    font-family: var(--display-font);
+    font-weight: 500;
+    line-height: 1.2;
+  }
+
+  .article-prose :global(h2) {
+    font-size: clamp(1.5rem, 3vw, 1.9rem);
+    margin: 2.8rem 0 1rem;
+  }
+
+  .article-prose :global(h3) {
+    font-size: 1.3rem;
+    margin: 2.25rem 0 .75rem;
+  }
+
+  .article-prose :global(h4) {
+    font-size: 1.1rem;
+    margin: 1.75rem 0 .6rem;
+  }
+
+  .article-prose :global(a) {
+    color: var(--solar-amber);
+    text-decoration: underline;
+    text-decoration-thickness: .08em;
+    text-underline-offset: .16em;
+  }
+
+  .article-prose :global(a:hover) {
+    color: var(--starlight);
+  }
+
+  .article-prose :global(strong) {
+    color: var(--starlight);
+    font-weight: 500;
+  }
+
+  .article-prose :global(em) {
+    color: var(--starlight);
+  }
+
+  .article-prose :global(ul),
+  .article-prose :global(ol) {
+    margin: 0 0 1.25rem;
+    padding-left: 1.35rem;
+  }
+
+  .article-prose :global(li + li) {
+    margin-top: .45rem;
+  }
+
+  .article-prose :global(li) {
+    padding-left: .15rem;
+  }
+
+  .article-prose :global(blockquote) {
+    border-left: 2px solid var(--orbit-violet);
+    color: var(--starlight);
+    margin: 1.75rem 0;
+    padding: .2rem 0 .2rem 1rem;
+  }
+
+  .article-prose :global(pre) {
+    background: var(--raised);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    color: var(--starlight);
+    font-family: var(--mono-font);
+    font-size: .85em;
+    line-height: 1.65;
+    margin: 1.75rem 0;
+    max-width: 100%;
+    overflow-x: auto;
+    padding: 1rem 1.125rem;
+  }
+
+  .article-prose :global(:not(pre) > code) {
+    background: color-mix(in srgb, var(--raised) 88%, transparent);
+    border-radius: 4px;
+    color: var(--solar-amber);
+    font-family: var(--mono-font);
+    font-size: .88em;
+    overflow-wrap: anywhere;
+    padding: .08em .35em;
+  }
+
+  .article-prose :global(pre code) {
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    padding: 0;
+  }
+
+  .article-prose :global(table) {
+    border-collapse: collapse;
+    display: block;
+    margin: 1.75rem 0;
+    max-width: 100%;
+    overflow-x: auto;
+    width: max-content;
+  }
+
+  .article-prose :global(th),
+  .article-prose :global(td) {
+    border: 1px solid var(--line);
+    padding: .65rem .8rem;
+    text-align: left;
+  }
+
+  .article-prose :global(th) {
+    background: var(--night);
+    color: var(--starlight);
+    font-weight: 500;
+  }
+
+  .article-prose :global(img) {
+    border-radius: var(--radius-sm);
+    display: block;
+    height: auto;
+    margin: 1.75rem 0;
+    max-width: 100%;
+  }
+
+  @media (max-width: 768px) {
+    .article-prose :global(pre) {
+      margin-inline: -1rem;
+      padding: .875rem 1rem;
+    }
+  }
+</style>

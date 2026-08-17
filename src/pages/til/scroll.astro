@@ -1,215 +1,337 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import ViewToggle from '../../components/ViewToggle.astro';
+import { getCollection, render } from 'astro:content';
+import ArticleProse from '../../components/ArticleProse.astro';
 import TimelineScroller from '../../components/TimelineScroller.astro';
-import { getCollection } from 'astro:content';
-import { render } from 'astro:content';
+import ViewToggle from '../../components/ViewToggle.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { formatLongUtcDate } from '../../lib/date';
+import { getPublishedTil, groupByDay } from '../../lib/til';
 
-const allTil = await getCollection('til');
-const sorted = allTil.sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+const publishedTil = getPublishedTil(await getCollection('til'));
+const days = groupByDay(publishedTil);
 
-// Get entry dates for the timeline
-const entryDates = sorted.map(e => e.data.date.toISOString().split('T')[0]);
-
-// Pre-render all entries
-const rendered = await Promise.all(
-  sorted.map(async (entry) => {
-    const { Content } = await render(entry);
-    return { entry, Content };
-  })
+// Keep rendered entries nested under their canonical day so same-day tabs never
+// collapse multiple observations into a single article.
+const renderedDays = await Promise.all(
+  days.map(async (day) => ({
+    dateKey: day.dateKey,
+    date: day.date,
+    entries: await Promise.all(
+      day.entries.map(async (entry) => {
+        const { Content } = await render(entry);
+        return { entry, Content };
+      })
+    ),
+  }))
 );
+
+const entryDates = days.map((day) => day.dateKey);
 ---
 
-<BaseLayout title="TIL Scroll — Kalyan">
-  <div class="scroll-view-content">
-    <div class="scroll-view-header">
-      <div>
-        <h1>Today I Learned</h1>
-      </div>
-      <div class="scroll-controls">
-        <div class="scroll-nav">
-          <button class="scroll-nav-btn" id="prevBtn" title="Previous entry">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+<BaseLayout
+  title="TIL Reader — Kalyan"
+  description="Read Kalyan's technical observations by date."
+>
+  <main class="reader">
+    <header class="reader__header">
+      <h1>Today I Learned</h1>
+      <div class="reader__controls">
+        <div class="reader__day-nav" role="group" aria-label="Navigate observation days">
+          <button
+            class="reader__nav-button"
+            id="prevBtn"
+            type="button"
+            aria-label="Previous day"
+            disabled={days.length <= 1}
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6" /></svg>
           </button>
-          <button class="scroll-nav-btn" id="nextBtn" title="Next entry">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          <button
+            class="reader__nav-button"
+            id="nextBtn"
+            type="button"
+            aria-label="Next day"
+            disabled
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6" /></svg>
           </button>
         </div>
         <ViewToggle activeView="scroll" />
       </div>
-    </div>
+    </header>
 
-    {sorted.length > 0 ? (
-      <div id="articlesContainer">
-        {rendered.map(({ entry, Content }, index) => (
-          <article
-            class="scroll-article"
-            data-date={entry.data.date.toISOString().split('T')[0]}
-            data-index={index}
-            style={index === 0 ? '' : 'display: none;'}
-          >
-            <div class="scroll-article-date">
-              {entry.data.date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
-            </div>
-            <div class="scroll-article-title">{entry.data.title}</div>
-            <span class="tag scroll-article-tag">{entry.data.tags[0]}</span>
-            <div class="scroll-article-body">
-              <Content />
-            </div>
-          </article>
-        ))}
+    {renderedDays.length > 0 ? (
+      <div id="daysContainer">
+        {renderedDays.map((day, dayIndex) => {
+          const formattedDate = formatLongUtcDate(day.date);
+
+          return (
+            <section
+              class="reader-day"
+              data-reader-day={day.dateKey}
+              hidden={dayIndex !== 0}
+            >
+              <time class="reader-day__date" datetime={day.dateKey}>{formattedDate}</time>
+
+              {day.entries.length > 1 && (
+                <div class="reader-tabs" role="tablist" aria-label={`Observations from ${formattedDate}`}>
+                  {day.entries.map(({ entry }, entryIndex) => (
+                    <button
+                      class:list={['reader-tab', { 'is-active': entryIndex === 0 }]}
+                      id={`reader-tab-${day.dateKey}-${entryIndex}`}
+                      type="button"
+                      role="tab"
+                      data-reader-tab={entryIndex}
+                      aria-selected={entryIndex === 0 ? 'true' : 'false'}
+                      aria-controls={`reader-panel-${day.dateKey}-${entryIndex}`}
+                      tabindex={entryIndex === 0 ? 0 : -1}
+                    >
+                      {entry.data.title}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {day.entries.map(({ entry, Content }, entryIndex) => (
+                <article
+                  class="reader-entry"
+                  id={`reader-panel-${day.dateKey}-${entryIndex}`}
+                  data-reader-panel={entryIndex}
+                  role={day.entries.length > 1 ? 'tabpanel' : undefined}
+                  aria-labelledby={day.entries.length > 1 ? `reader-tab-${day.dateKey}-${entryIndex}` : undefined}
+                  tabindex={day.entries.length > 1 ? 0 : undefined}
+                  hidden={entryIndex !== 0}
+                >
+                  <h2>{entry.data.title}</h2>
+                  <span class="reader-entry__tag">{entry.data.tags[0]}</span>
+                  <ArticleProse>
+                    <Content />
+                  </ArticleProse>
+                </article>
+              ))}
+            </section>
+          );
+        })}
       </div>
     ) : (
-      <div class="empty-state-scroll">
-        <p>No TIL entries yet.</p>
-        <p>Add markdown files to <code>src/content/til/</code> to see them here.</p>
+      <div class="reader__empty">
+        <p>No published observations yet.</p>
       </div>
     )}
-  </div>
+  </main>
 
-  <div id="timelineData" data-entries={entryDates.join(',')} style="display:none;"></div>
-  <TimelineScroller />
+  <TimelineScroller entryDates={entryDates} />
 </BaseLayout>
 
 <style>
-  .scroll-view-content {
-    padding: 40px 80px;
-    padding-bottom: 100px;
-    min-height: calc(100vh - 53px);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+  :global(body) {
+    padding-bottom: calc(72px + 32px);
   }
 
-  .scroll-view-header {
+  .reader {
+    margin-inline: auto;
+    min-height: calc(100vh - 53px);
+    padding-block: clamp(40px, 8vw, 88px) calc(72px + 32px);
+    width: min(calc(100% - 36px), var(--reading-width));
+  }
+
+  .reader__header {
+    align-items: end;
     display: flex;
+    gap: 28px;
     justify-content: space-between;
-    align-items: center;
-    width: 100%;
-    max-width: 720px;
-    margin-bottom: 32px;
+    margin-bottom: clamp(32px, 6vw, 52px);
   }
 
   h1 {
-    margin-bottom: 0;
+    font-size: clamp(2.25rem, 6vw, 4rem);
+    letter-spacing: -.05em;
+    margin: 0;
   }
 
-  .scroll-controls {
-    display: flex;
+  .reader__controls,
+  .reader__day-nav {
     align-items: center;
-    gap: 16px;
-  }
-
-  .scroll-nav {
     display: flex;
-    gap: 8px;
   }
 
-  .scroll-nav-btn {
-    width: 36px;
-    height: 36px;
+  .reader__controls { gap: 18px; }
+  .reader__day-nav { gap: 7px; }
+
+  .reader__nav-button {
+    align-items: center;
+    background: transparent;
+    border: 1px solid var(--line);
     border-radius: 50%;
-    border: 1px solid var(--border);
-    background: var(--card-surface);
-    color: var(--text-body);
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    color: var(--fog);
     cursor: pointer;
-    transition: all 0.2s;
-    font-family: var(--font);
+    display: flex;
+    height: 34px;
+    justify-content: center;
+    transition: border-color .18s ease, color .18s ease;
+    width: 34px;
   }
 
-  .scroll-nav-btn:hover {
-    border-color: var(--purple);
-    color: var(--purple);
-    box-shadow: 0 0 12px var(--purple-glow);
+  .reader__nav-button:not(:disabled):is(:hover, :focus-visible) {
+    border-color: var(--orbit-violet);
+    color: var(--starlight);
   }
 
-  .scroll-nav-btn svg {
-    width: 16px;
-    height: 16px;
+  .reader__nav-button:disabled {
+    color: var(--dim);
+    cursor: not-allowed;
+    opacity: .42;
   }
 
-  .scroll-article {
-    width: 100%;
-    max-width: 720px;
-  }
+  .reader__nav-button svg { height: 15px; width: 15px; }
+  .reader-day[hidden], .reader-entry[hidden] { display: none; }
 
-  .scroll-article-date {
-    color: var(--purple);
-    font-size: 0.75em;
+  .reader-day__date {
+    color: var(--orbit-violet);
+    display: block;
+    font: 400 .68rem var(--mono-font);
+    letter-spacing: .14em;
+    margin-bottom: 18px;
     text-transform: uppercase;
-    letter-spacing: 2px;
-    margin-bottom: 8px;
   }
 
-  .scroll-article-title {
-    font-size: 1.4em;
-    font-weight: 700;
-    color: var(--text-primary);
-    margin-bottom: 12px;
-    line-height: 1.3;
+  .reader-tabs {
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    gap: 20px;
+    margin-bottom: 30px;
+    overflow-x: auto;
+    scrollbar-width: thin;
   }
 
-  .scroll-article-tag {
-    margin-bottom: 24px;
+  .reader-tab {
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid transparent;
+    color: var(--dim);
+    cursor: pointer;
+    flex: 0 0 auto;
+    font: 400 .7rem var(--mono-font);
+    margin-bottom: -1px;
+    max-width: min(310px, 72vw);
+    overflow: hidden;
+    padding: 7px 0 10px;
+    text-overflow: ellipsis;
+    transition: border-color .18s ease, color .18s ease;
+    white-space: nowrap;
   }
 
-  .scroll-article-body {
-    color: var(--text-body);
-    font-size: 0.88em;
-    line-height: 1.9;
+  .reader-tab:is(:hover, :focus-visible),
+  .reader-tab.is-active {
+    color: var(--starlight);
   }
 
-  .scroll-article-body :global(p) {
-    margin-bottom: 16px;
+  .reader-tab.is-active { border-color: var(--orbit-violet); }
+
+  .reader-entry h2 {
+    font-size: clamp(1.65rem, 4vw, 2.25rem);
+    letter-spacing: -.025em;
+    margin: 0 0 14px;
   }
 
-  .empty-state-scroll {
-    color: var(--text-dim);
-    font-size: 0.85em;
+  .reader-entry__tag {
+    background: var(--purple-bg);
+    border-radius: var(--radius-pill);
+    color: var(--orbit-violet);
+    display: inline-block;
+    font: 400 .65rem var(--mono-font);
+    margin-bottom: 30px;
+    padding: 2px 10px;
+  }
+
+  .reader__empty {
+    color: var(--dim);
+    margin-top: 72px;
     text-align: center;
-    margin-top: 80px;
   }
 
-  @media (max-width: 768px) {
-    .scroll-view-content {
-      padding: 24px 16px 100px;
+  @media (max-width: 640px) {
+    .reader__header {
+      align-items: start;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .reader__controls {
+      justify-content: space-between;
+      width: 100%;
     }
   }
 </style>
 
 <script>
-  // Wire up entry dates to the timeline
-  const dataEl = document.getElementById('timelineData');
-  const bar = document.getElementById('timelineBar');
-  if (dataEl && bar) {
-    bar.dataset.entries = dataEl.dataset.entries || '';
+  // A day is the navigation unit. Tabs only swap entries nested within that day.
+  const dayEls = Array.from(document.querySelectorAll<HTMLElement>('[data-reader-day]'));
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  let currentDay = 0;
+
+  function activateEntry(dayEl: HTMLElement, index: number, moveFocus = false) {
+    const panels = Array.from(dayEl.querySelectorAll<HTMLElement>('[data-reader-panel]'));
+    const tabs = Array.from(dayEl.querySelectorAll<HTMLButtonElement>('[data-reader-tab]'));
+
+    panels.forEach((panel) => {
+      panel.hidden = Number(panel.dataset.readerPanel) !== index;
+    });
+    tabs.forEach((tab) => {
+      const active = Number(tab.dataset.readerTab) === index;
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+    });
+
+    if (moveFocus) tabs.find((tab) => Number(tab.dataset.readerTab) === index)?.focus();
   }
 
-  // Handle timeline date selection
-  const articles = document.querySelectorAll<HTMLElement>('.scroll-article');
-  let currentIndex = 0;
-
-  function showArticle(index: number) {
-    if (index < 0 || index >= articles.length) return;
-    articles.forEach(a => a.style.display = 'none');
-    articles[index].style.display = '';
-    currentIndex = index;
+  function resetDayToFirst(dayEl: HTMLElement) {
+    activateEntry(dayEl, 0);
   }
 
-  window.addEventListener('timeline-select', ((e: CustomEvent) => {
-    const date = e.detail.date;
-    const match = Array.from(articles).findIndex(a => a.dataset.date === date);
-    if (match >= 0) showArticle(match);
+  function updateDayButtons(index: number) {
+    if (prevBtn instanceof HTMLButtonElement) prevBtn.disabled = index >= dayEls.length - 1;
+    if (nextBtn instanceof HTMLButtonElement) nextBtn.disabled = index <= 0;
+  }
+
+  function showDay(index: number) {
+    if (index < 0 || index >= dayEls.length) return;
+    dayEls.forEach((dayEl, dayIndex) => {
+      dayEl.hidden = dayIndex !== index;
+    });
+    resetDayToFirst(dayEls[index]);
+    currentDay = index;
+    updateDayButtons(index);
+  }
+
+  dayEls.forEach((dayEl) => {
+    const tabs = Array.from(dayEl.querySelectorAll<HTMLButtonElement>('[data-reader-tab]'));
+    tabs.forEach((tab, tabIndex) => {
+      tab.addEventListener('click', () => activateEntry(dayEl, tabIndex));
+      tab.addEventListener('keydown', (event) => {
+        let nextIndex: number | undefined;
+        if (event.key === 'ArrowLeft') nextIndex = Math.max(0, tabIndex - 1);
+        if (event.key === 'ArrowRight') nextIndex = Math.min(tabs.length - 1, tabIndex + 1);
+        if (event.key === 'Home') nextIndex = 0;
+        if (event.key === 'End') nextIndex = tabs.length - 1;
+        if (nextIndex === undefined) return;
+        event.preventDefault();
+        activateEntry(dayEl, nextIndex, true);
+      });
+    });
+  });
+
+  window.addEventListener('timeline-select', ((event: CustomEvent<{ date: string }>) => {
+    const match = dayEls.findIndex((dayEl) => dayEl.dataset.readerDay === event.detail.date);
+    if (match >= 0) showDay(match);
   }) as EventListener);
 
-  // Prev/next buttons
-  document.getElementById('prevBtn')?.addEventListener('click', () => {
-    showArticle(currentIndex + 1); // older = higher index since sorted desc
-  });
-  document.getElementById('nextBtn')?.addEventListener('click', () => {
-    showArticle(currentIndex - 1); // newer = lower index
-  });
+  prevBtn?.addEventListener('click', () => showDay(currentDay + 1));
+  nextBtn?.addEventListener('click', () => showDay(currentDay - 1));
+
+  if (dayEls.length > 0) showDay(0);
+  else updateDayButtons(0);
 </script>

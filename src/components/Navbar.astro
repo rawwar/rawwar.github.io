@@ -13,81 +13,125 @@ function isActive(href: string): boolean {
 }
 ---
 
-<nav class="navbar">
-  <div class="navbar-left">
-    <a href="/" class="navbar-logo">KALYAN</a>
-    <div class="navbar-links">
-      {links.map(link => (
-        <a href={link.href} class:list={['navbar-link', { active: isActive(link.href) }]}>
-          {link.label}
-        </a>
+<nav class="site-nav navbar" aria-label="Primary navigation">
+  <div class="site-nav__inner">
+    <a href="/" class="site-brand" aria-label="Kalyan — home">
+      <span class="orbit-mark" aria-hidden="true"></span>
+      <span>Kalyan</span>
+    </a>
+    <div class="site-nav__links">
+      {links.map((link) => (
+        <a href={link.href} aria-current={isActive(link.href) ? 'page' : undefined} class:list={[{ someday: link.label === 'Someday' }]}>{link.label}</a>
       ))}
     </div>
-  </div>
-  <div class="navbar-right">
-    <a href="https://github.com/rawwar" target="_blank" rel="noopener noreferrer" class="btn-gold">
-      GitHub
-    </a>
+    <a class="site-nav__github" href="https://github.com/rawwar" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
   </div>
 </nav>
 
 <style>
-  .navbar {
-    display: flex;
-    justify-content: space-between;
+  .site-nav {
+    background: var(--night);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .site-nav__inner {
     align-items: center;
-    padding: 14px 28px;
-    border-bottom: 1px solid var(--border-subtle);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    margin-inline: auto;
+    min-height: 72px;
+    width: min(calc(100% - 36px), var(--content-width));
   }
 
-  .navbar-left {
-    display: flex;
+  .site-brand {
     align-items: center;
-    gap: 36px;
+    color: var(--starlight);
+    display: inline-flex;
+    font-family: var(--display-font);
+    font-size: 1.05rem;
+    font-weight: 500;
+    gap: 10px;
+    letter-spacing: -.02em;
+    justify-self: start;
   }
 
-  .navbar-logo {
-    font-weight: 800;
-    font-size: 1.05em;
-    color: var(--text-primary);
-    letter-spacing: 1.5px;
+  .orbit-mark {
+    align-items: center;
+    border: 1px solid var(--orbit-violet);
+    border-radius: 50%;
+    display: inline-flex;
+    height: 19px;
+    justify-content: center;
+    position: relative;
+    width: 19px;
   }
 
-  .navbar-links {
+  .orbit-mark::before {
+    background: var(--orbit-violet);
+    border-radius: 50%;
+    content: '';
+    height: 5px;
+    width: 5px;
+  }
+
+  .orbit-mark::after {
+    background: var(--solar-amber);
+    border: 1px solid var(--night);
+    border-radius: 50%;
+    content: '';
+    height: 5px;
+    position: absolute;
+    right: -3px;
+    top: 1px;
+    width: 5px;
+  }
+
+  .site-nav__links {
+    align-items: center;
     display: flex;
+    font: 400 .72rem var(--mono-font);
     gap: 22px;
-    font-size: 0.85em;
+    justify-self: center;
+    letter-spacing: .04em;
   }
 
-  .navbar-link {
-    color: var(--text-body);
-    transition: color 0.2s;
+  .site-nav__links a {
+    color: var(--fog);
+    transition: color .2s ease;
   }
 
-  .navbar-link:hover {
-    color: var(--text-primary);
+  .site-nav__links a:hover,
+  .site-nav__links a[aria-current='page'] { color: var(--starlight); }
+
+  .site-nav__links a.someday { color: var(--solar-amber); }
+  .site-nav__links a.someday[aria-current='page'] { color: var(--starlight); }
+
+  .site-nav__github {
+    color: var(--fog);
+    font: 400 .72rem var(--mono-font);
+    justify-self: end;
+    letter-spacing: .04em;
+    transition: color .2s ease;
   }
 
-  .navbar-link.active {
-    color: var(--gold);
-  }
-
-  .navbar-right {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-  }
+  .site-nav__github:hover { color: var(--starlight); }
 
   @media (max-width: 640px) {
-    .navbar {
-      padding: 12px 16px;
+    .site-nav__inner {
+      column-gap: 16px;
+      grid-template-columns: minmax(0, 1fr) auto;
+      min-height: 0;
+      padding: 14px 0 12px;
+      row-gap: 14px;
     }
-    .navbar-left {
-      gap: 20px;
+
+    .site-nav__links {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      justify-content: space-between;
+      justify-self: stretch;
     }
-    .navbar-links {
-      gap: 14px;
-      font-size: 0.78em;
-    }
+
+    .site-nav__github { font-size: .68rem; }
   }
 </style>
